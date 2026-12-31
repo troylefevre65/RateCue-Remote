@@ -162,6 +162,9 @@ public enum Says {
     public static let playAsked = "Asking the helper…"
     public static let playNotConnected = "Not connected to the helper, so nothing was asked."
     public static let playNoAnswer = "The helper did not answer."
+    /// Said of a tap on the controls that went out and whose answer was lost with the connection, as it is where the Mac has just fallen
+    /// asleep. It may have been taken all the same, so it is not sent again, and whoever tapped is to look first: a second skip skips twice.
+    public static let tapLost = "That may not have reached the Mac. If nothing has changed once it is connected, tap again."
     public static let playNoEnd = "The helper has not said how it ended. Now Playing shows what Music is doing."
     public static let playLost = "The connection was lost before the helper said how it ended."
 

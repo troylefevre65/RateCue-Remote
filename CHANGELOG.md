@@ -259,6 +259,7 @@ It goes to my own devices by TestFlight, and nobody else can get a build yet. Wh
 ### In `main`, for the next one
 
 - **Try without a Mac.** The first screen has a button for a demo with made-up music, for whoever has the app and no Mac set up yet. It plays nothing, looks for no Mac and sends nothing, and "Demo" stands on every page of it ([#270]).
+- **A tap that may have been lost is said.** A Mac that has just fallen asleep answers nothing, and the app notices it after up to 10 seconds. What was tapped on the controls in that time was dropped without a word. The app says now: "That may not have reached the Mac. If nothing has changed once it is connected, tap again." It sends nothing again by itself ([#290]).
 
 ### 0.4.2, build 1389, Dec 31, 2026
 
@@ -422,3 +423,4 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#275]: https://github.com/troylefevre65/RateCue-Remote/pull/275
 [#277]: https://github.com/troylefevre65/RateCue-Remote/pull/277
 [#278]: https://github.com/troylefevre65/RateCue-Remote/pull/278
+[#290]: https://github.com/troylefevre65/RateCue-Remote/pull/290

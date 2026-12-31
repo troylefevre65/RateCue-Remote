@@ -125,13 +125,13 @@ import Testing
         #expect(controller.said == Says.playNoAnswer)
     }
 
-    /// The line that says so is on the screen already.
-    @Test func aLostConnectionEndsTheWaitAndSaysNothing() {
+    /// Whether the helper heard of it is not known.
+    @Test func aLostConnectionEndsTheWaitAndIsSaid() {
         remote.connect(.closedAndCanOpen)
         controller.openMusic()
         remote.lose()
         #expect(!controller.musicOpening)
-        #expect(controller.said == nil)
+        #expect(controller.said == Says.tapLost)
         remote.pass(500)
         remote.greet(.closedAndCanOpen)
         controller.openMusic()
