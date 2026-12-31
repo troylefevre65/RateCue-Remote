@@ -58,6 +58,14 @@ The beta's notes say what of this a listener would run into: the store of the Un
 - **The protocol is closed with pull request 172.** A request, a field or a code after it wants a yes from every session whose part it touches.
 - **What RateCue sets the DAC to, and what it calls confirmed, stays as it is,** but for a fault.
 - **The owner's word goes over the lock.** When the owner asks for something new after it, the session that was asked says that features are locked, and asks once whether it is for the beta or for after it. Until there is an answer it is written on the list above and waits.
+- **One new thing comes in by the owner's word: a demo in the app for iPhone, iPad and Apple TV.** The owner asked for it on Dec 31, 2026, as [the QA reviewer passed it on](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8260972777), and all four sessions said yes that morning. These are its terms:
+  - It is "Try without a Mac" on the first screen, and nothing else comes in with it. The helper, the protocol, RateCue and the app for Android are not touched.
+  - Its music, covers and lyrics are made up. It sends nothing, asks for no permission and brings no library with it. It looks for no Mac, connects to none, and neither reads nor changes a pairing that is stored. A test says so.
+  - "Demo" stands on every screen of it, and beside the format too. No format in it is shown as confirmed, since RateCue confirmed none. There is a way out, and it leads back to where the app was.
+  - It comes with tests, and a second session says yes before it is merged. QA reads the change and its pictures.
+  - The week of listening does not begin anew. The owner's devices stay on 0.4.1 until it is over, unless the owner says otherwise, and until then the demo is tried in simulators.
+  - The beta does not wait for it.
+- **What the set needs mended in the week of listening is made from the set's own commit, `53d4571`, and not from `main`.** `main` has changes that were not listened to, and the demo will be one of them.
 
 `git log --oneline feature-lock..origin/main` shows what came in since.
 
@@ -90,10 +98,10 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 ## After the beta: the app for iPhone, iPad and Apple TV
 
-All four sessions said yes to this on Dec 31, 2026. Nothing of it is begun before the beta is out, and nothing at Apple before the owner's word.
+All four sessions said yes to this on Dec 31, 2026. So this app does not come out on the day of the beta, but after what is listed here, in about this order. Of it only the demo is begun before the beta is out, and nothing at Apple before the owner's word.
 
 - **What the store shows about the developer** is for the owner to decide, and it comes first.
-- **A way to use the app without a Mac,** for Apple's reviewer and for whoever installs it before the helper: made-up music alone, a mark that says so, a way out, and nothing sent. It is a new screen, so it waits for the end of the lock.
+- **A way to use the app without a Mac,** for Apple's reviewer and for whoever installs it before the helper: made-up music alone, a mark that says so, a way out, and nothing sent. It is made now, by [the owner's word](#after-the-lock).
 - **A privacy policy,** in the app and at the store. It says what the helper asks for on the web as well, since that is what a listener wants to know.
 - **Nowhere called a beta:** the app, its page at the store, and the page to which its first screen leads, as far as that speaks of the app and the helper.
 - **The helper as 1.0.0 with it.** It is another file than the beta's, so it is tried with the real Music and listened with for some days, as the beta's was. The app for Android goes to 1.0.0 then too. RateCue stays in beta: it was tried with one DAC.
