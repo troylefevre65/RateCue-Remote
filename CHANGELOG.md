@@ -135,6 +135,10 @@ The first public release, signed and notarized. The helper watches Music and wha
 
 ## The app for Android
 
+### 0.4.6, Dec 31, 2026
+
+- **A tap that may have been lost is said.** A Mac that has just fallen asleep answers nothing, and the app notices it some seconds later. A tap on the controls in between was dropped without a word. The app says now: "That may not have reached the Mac. If nothing has changed once it is connected, tap again." It sends nothing again by itself ([#289]).
+
 ### 0.4.5, Dec 31, 2026
 
 - **The end of the lyrics says whose they are.** Under the last line: "Lyrics belong to their writers and publishers. Provided by LRCLIB, a community database. RateCue Remote claims no rights in them." ([#277])
@@ -426,4 +430,5 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#275]: https://github.com/troylefevre65/RateCue-Remote/pull/275
 [#277]: https://github.com/troylefevre65/RateCue-Remote/pull/277
 [#278]: https://github.com/troylefevre65/RateCue-Remote/pull/278
+[#289]: https://github.com/troylefevre65/RateCue-Remote/pull/289
 [#290]: https://github.com/troylefevre65/RateCue-Remote/pull/290
