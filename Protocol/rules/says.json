@@ -295,6 +295,7 @@
     "showPasscode": "Show the passcode",
     "shuffled": "Playing, shuffled.",
     "shuffleOlderHelper": "The helper on the Mac does not have Shuffle yet. Nothing was changed.",
+    "tapLost": "That may not have reached the Mac. If nothing has changed once it is connected, tap again.",
     "unticked": "Not ticked: a list goes past it.",
     "upNext": "Up Next"
   }
