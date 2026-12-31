@@ -4,7 +4,7 @@ The remote itself: pairing, Now Playing, the transport controls, the format as R
 
 **To use the app,** [USING.md](USING.md) is one short page for whoever has it paired. **To put it on a phone without building it,** [INSTALL.md](INSTALL.md) has the steps, written for somebody who has not installed an app from a file before. It takes a released app, which is a release of this repository whose name begins "App". The owner gave the word for the first on Dec 25, 2026.
 
-As of Dec 31, 2026, App 0.4.6 is released. App 0.4.5 is on the owner's phone, which has Android 7.0, and on the owner's tablet, an 8.7-inch one with Android 16. Both are paired with the helper on the Hi-Fi Mac. The app also runs on emulated phones and tablets with Android 6 to 17, against a stand-in for the helper. [What was seen working, and what was not](#what-was-seen-working-and-what-was-not) says how far each goes, and [TRIALS.md](TRIALS.md) has the record of every trial.
+As of Dec 31, 2026, App 0.4.6 is released. It is on the owner's phone, which has Android 7.0, and on the owner's tablet, an 8.7-inch one with Android 16. Both are paired with the helper on the Hi-Fi Mac. The app also runs on emulated phones and tablets with Android 6 to 17, against a stand-in for the helper. [What was seen working, and what was not](#what-was-seen-working-and-what-was-not) says how far each goes, and [TRIALS.md](TRIALS.md) has the record of every trial.
 
 ## What it holds to
 
