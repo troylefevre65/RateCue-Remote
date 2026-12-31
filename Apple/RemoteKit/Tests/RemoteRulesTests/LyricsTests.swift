@@ -46,6 +46,19 @@ import Testing
         #expect(try Self.reply(#"{"id":3,"ok":true,"lyrics":{"instrumental":"yes","lines":[]}}"#).lyrics == Lyrics(lines: []))
     }
 
+    /// Under the last line it says whose the words are, where they are from LRCLIB. What another service would want said is not known here,
+    /// and words that are made up are nobody's.
+    @Test func theEndSaysWhoseTheWordsAre() throws {
+        func end(_ from: String) throws -> String? {
+            let lyrics = try #require(try Self.reply(#"{"id":3,"ok":true,"lyrics":{"lines":[{"text":"One"}]\#(from)}}"#).lyrics)
+            return try #require(LyricsSheet(lyrics)).whose
+        }
+        #expect(try end(#","from":"lrclib","credit":"Lyrics from LRCLIB""#) == "Lyrics belong to their writers and publishers. Provided by LRCLIB, a community database. RateCue Remote claims no rights in them.")
+        #expect(try end(#","from":"elsewhere","credit":"Lyrics from Elsewhere""#) == nil)
+        #expect(try end(#","from":"demo""#) == nil)
+        #expect(try end("") == nil)
+    }
+
     // MARK: The rows
 
     @Test func aStretchWithNoSingingHasARowWhereItIsLong() throws {

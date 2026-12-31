@@ -347,6 +347,11 @@ private struct LyricRows: View {
                 ScrollView(.vertical, showsIndicators: !sheet.isTimed) {
                     VStack(alignment: .leading, spacing: sheet.isTimed ? 2 : 0) {
                         ForEach(sheet.rows) { line($0).id($0.id) }
+                        // It comes up under the last line, and nothing on it is tapped.
+                        if let whose = sheet.whose {
+                            Text(whose).font(.footnote).foregroundColor(Look.dim).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true).padding(.top, 24)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, room.size.height * (sheet.isTimed ? Self.height : 0.04))
