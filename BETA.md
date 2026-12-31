@@ -65,7 +65,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
   - It comes with tests, and a second session says yes before it is merged. QA reads the change and its pictures.
   - The week of listening does not begin anew. The owner's devices stay on 0.4.1 until it is over, unless the owner says otherwise, and until then the demo is tried in simulators.
   - The beta does not wait for it.
-- **What the set needs mended in the week of listening is made from the set's own commit, `53d4571`, and not from `main`.** `main` has changes that were not listened to, and the demo will be one of them.
+- **What the set needs mended in the week of listening is made from the commit that [the set](#the-set)'s table gives for that piece, today `53d4571`, and not from `main`.** `main` has changes that were not listened to, and the demo will be one of them.
 
 `git log --oneline feature-lock..origin/main` shows what came in since.
 
