@@ -66,8 +66,8 @@ The beta's notes say what of this a listener would run into: the store of the Un
   - The week of listening does not begin anew. The owner's devices stay on 0.4.1 until it is over, unless the owner says otherwise, and until then the demo is tried in simulators.
   - The beta does not wait for it.
 - **A second thing comes in by the owner's word: whose the lyrics are, under the last line of them.** The owner said on Dec 31, 2026: "yes, write the full three sentences for the Apple app now. If we have to delay the Beta by a day or two update the release schedule. Put it to the team for their votes." The sentences are: "Lyrics belong to their writers and publishers. Provided by LRCLIB, a community database. RateCue Remote claims no rights in them." They are a courtesy and no permission, and no page says otherwise. [All four sessions said yes](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8264520101) to these terms:
-  - **Android:** a new App 0.4.5, made from `c3d0e65`, which is `53d4571` with the sentences and nothing else ([pull request 277](https://github.com/troylefevre65/RateCue-Remote/pull/277)). It takes the place of App 0.4.4 in the beta once the owner has given the word for its release and it is on the owner's tablet.
-  - **The helper and RateCue stay as they are.** The helper's answer names LRCLIB already, and the app goes by that.
+  - **Android:** a new App 0.4.5, made from `c3d0e65`, which is `53d4571` with the sentences and nothing else ([pull request 277](https://github.com/troylefevre65/RateCue-Remote/pull/277)). It takes the place of App 0.4.4 in the beta, and was released and put on the owner's devices the same day.
+  - **The helper and RateCue need no change for it.** The helper's answer names LRCLIB already, and the app goes by that.
   - **iPhone, iPad and Apple TV:** in `main` and with that app's next build ([pull request 278](https://github.com/troylefevre65/RateCue-Remote/pull/278)). The owner's devices stay on 0.4.1 through the listening, unless the owner says otherwise.
   - **The dates** are under [When](#when).
 - **What the set needs mended in the week of listening is made from the commit that [the set](#the-set)'s table gives for that piece, and not from `main`.** `main` has changes that were not listened to, and the demo is one of them.
@@ -89,13 +89,15 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 ### When
 
-| | |
-| --- | --- |
-| The week of listening | From 9:06 AM MST on Dec 30, 2026 to 9:06 AM on Jan 6, 2027. It goes on, and counts for the helper and for RateCue |
-| App 0.4.5 for Android | Listened to for two days at least, the lyrics on the tablet among it |
-| The beta can go out | From 9:06 AM on Jan 6, 2027 on, if App 0.4.5 is on the owner's tablet by 9:06 AM on Jan 4. If it comes later, two days after it is there, and at 9:06 AM on Jan 8 at the latest. If it is not there by 9:06 AM on Jan 6, the owner is asked how to go on |
+**The week begins anew with helper 0.4.2,** as the PC, the Hi-Fi Mac and the development Mac agreed on Dec 31, 2026, after the owner's word that the silent Play is mended first ([the count](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265214113)). In this order, each build, installation and release at the owner's word:
 
-For this one file the rule that a new one begins the week anew is set aside, by the owner's "a day or two". It holds again if the file has any other change in it, or if a blocker is found. None of these is the day of the beta: that is the owner's to say.
+1. **Helper 0.4.2 is built from `main` and signed,** with the four mends that are in the helper there: pull requests [255](https://github.com/troylefevre65/RateCue-Remote/pull/255), [258](https://github.com/troylefevre65/RateCue-Remote/pull/258), [259](https://github.com/troylefevre65/RateCue-Remote/pull/259) and [275](https://github.com/troylefevre65/RateCue-Remote/pull/275). It is not published yet.
+2. **It is tried at the Hi-Fi Mac with the real Music:** play after a real sleep, once with each app; a station that is tapped twice; and a song put next after a station that began late, as far as that can be brought about. The last one waits until the owner has said that the amplifier is turned down.
+3. **If it passes, that same file is published,** and a full week counts from the moment it was put in place.
+
+**The beta can go out a week after helper 0.4.2 is in place:** from Jan 8, 2027 on if that is on Jan 1, and a day later for each day after it. If the trial fails, the owner is asked how to go on. None of these is the day of the beta: that is the owner's to say.
+
+App 0.4.5 for Android is on the owner's tablet and phone since 1:51 PM on Dec 31, 2026, so it is in that week from its first minute. RateCue 0.11.6 stays as it is. The week that began at 9:06 AM on Dec 30, 2026 goes on until then as a trial, and no longer sets a date.
 
 **The files that were listened to are the beta.** Nothing is built anew for it.
 
@@ -131,7 +133,7 @@ For this one file the rule that a new one begins the week anew is set aside, by 
 | **Rare** | Named in the notes, mended after. It goes along if a new file is made anyway | Mended after |
 | **Test only** | Recorded as a test failure, as the owner decided on Dec 29 | The same |
 
-**The first fault it was held against is the silent Play:** music that a remote starts on a Mac that slept is not heard ([pull request 275](https://github.com/troylefevre65/RateCue-Remote/pull/275)). It keeps the music from starting, and a Mac that is left to sleep is a common one. So it is mended before the beta, and the helper of the beta is a new one. The dates under [When](#when) are from before that, and are set anew once the four sessions have agreed on how it is tried.
+**The first fault it was held against is the silent Play:** music that a remote starts on a Mac that slept is not heard ([pull request 275](https://github.com/troylefevre65/RateCue-Remote/pull/275)). It keeps the music from starting, and a Mac that is left to sleep is a common one. So it is mended before the beta, and the helper of the beta is a new one. [When](#when) has the order and the dates.
 
 **The owner says** when the beta goes out, to whom and by which way, and gives the word for each release, upload and installation, as until now.
 
