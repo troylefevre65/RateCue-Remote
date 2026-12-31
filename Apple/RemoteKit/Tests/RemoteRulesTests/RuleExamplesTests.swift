@@ -317,7 +317,7 @@ import Testing
             "playNoAnswer": Says.playNoAnswer, "playNoEnd": Says.playNoEnd, "putNext": Says.putNext,
             "searching": Says.searching, "searchingAgain": Says.searchingAgain, "showAnotherPasscode": Says.showAnotherPasscode,
             "showPasscode": Says.showPasscode, "shuffled": Says.shuffled, "shuffleOlderHelper": Says.shuffleOlderHelper,
-            "unticked": Says.unticked, "upNext": Says.upNext
+            "tapLost": Says.tapLost, "unticked": Says.unticked, "upNext": Says.upNext
         ]
         let shared = try #require(try Fixtures.rule("says").part("sentences"))
         #expect(Set(shared.keys) == Set(here.keys))

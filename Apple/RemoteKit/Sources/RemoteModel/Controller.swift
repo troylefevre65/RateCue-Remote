@@ -544,16 +544,18 @@ public final class Controller: ObservableObject, SessionListener {
 
     private func ask(_ request: Request, answered: @escaping (_ taken: Bool) -> Void = { _ in }) {
         commandAt = clock.tick()
-        session.request(request) { [weak self] outcome in
+        var went = false
+        let id = session.request(request) { [weak self] outcome in
             if case .done = outcome { answered(true) } else { answered(false) }
             switch outcome {
             case .done: break
             case let .refused(error): self?.say(error.message)
-            // With no connection, the line that says so is on the screen already.
+            // With no connection at the tap, the line that says so is on the screen already.
             case .lost(connected: true): self?.say(Says.playNoAnswer)
-            case .lost: break
+            case .lost: if went { self?.say(Says.tapLost) }
             }
         }
+        went = id != nil
     }
 
     /// Says these words, for as long as they take to read.
@@ -652,7 +654,8 @@ public final class Controller: ObservableObject, SessionListener {
         guard let ref = state?.track?.artwork, !starAsked, secondTap.turns(.star, at: clock.tick()) else { return }
         starSent = true
         commandAt = clock.tick()
-        session.request(.favorite(ref: ref, on: on)) { [weak self] outcome in
+        var went = false
+        let id = session.request(.favorite(ref: ref, on: on)) { [weak self] outcome in
             guard let self else { return }
             starSent = false
             switch outcome {
@@ -669,10 +672,11 @@ public final class Controller: ObservableObject, SessionListener {
             case let .refused(error): say(error.isUnknownRequest ? "The helper on the Mac does not have the star. Nothing was changed." : error.message)
             // A request that got no answer may have been taken. The state says how the mark stands.
             case .lost(connected: true): say("The helper did not answer. The star is as the helper last read it.")
-            case .lost: break
+            case .lost: if went { say(Says.tapLost) }
             }
             tell()
         }
+        went = id != nil
         tell()
     }
 
@@ -813,6 +817,8 @@ public final class Controller: ObservableObject, SessionListener {
             starWatch.forget()
             starWaiting?.cancel()
             starWaiting = nil
+            // Where the app lets the connection go by itself, or the helper no longer knows it, nothing is tapped again.
+            if case .looking = link {} else if said == Says.tapLost { unsay() }
         }
         tell()
     }
