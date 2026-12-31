@@ -6,7 +6,9 @@ Each line says what a listener notices, and the number after it is the pull requ
 
 ## The helper
 
-### In `main`, for the next one
+### 0.4.2, Dec 31, 2026
+
+Mends alone, for the first beta.
 
 - **The question before a song put next comes for a station that began late, too.** Where something else had been tapped before Music began it, the helper did not take it for a station. Without RateCue's level of the track, a song put next could then make the music louder with nobody asked ([#255]).
 - **Music that a remote starts on a Mac that slept is to be heard.** The remote said that it played, and nothing was heard until the Mac was woken fully. The helper now tells macOS that a user is active, once a remote starts music after a sleep. That turns the Mac's screen on ([#275]).

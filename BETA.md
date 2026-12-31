@@ -93,7 +93,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 1. **Helper 0.4.2 was built from `main` and signed** on Dec 31, 2026, with the four mends that are in the helper there: pull requests [255](https://github.com/troylefevre65/RateCue-Remote/pull/255), [258](https://github.com/troylefevre65/RateCue-Remote/pull/258), [259](https://github.com/troylefevre65/RateCue-Remote/pull/259) and [275](https://github.com/troylefevre65/RateCue-Remote/pull/275).
 2. **It was tried at the Hi-Fi Mac with the real Music that afternoon, and passed:** [play after a real sleep](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265642269), [once with each app](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265697268); [a station that is tapped twice](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265771928); and [a song put next after a station that began late](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265805414), with the amplifier turned down. Not seen is a station that Music takes more than ten seconds to begin, which nobody can bring about at will. A test has it.
-3. **That same file is what is published,** once the owner has given the word.
+3. **That same file was published** at 2:28 PM that day, at the owner's word.
 
 **The week of listening runs from 2:02 PM MST on Dec 31, 2026,** when the file was put in place, **to 2:02 PM on Jan 7, 2027.** From then on the beta can go out. That is not the day of the beta: the day is the owner's to say. A blocker that is found and mended begins the week anew.
 
@@ -155,14 +155,14 @@ Each session fills in its own line when the piece is made: the version and the b
 
 | Piece | Made from | Version and build | Checksum |
 | --- | --- | --- | --- |
-| The helper | `53d4571` | [Helper 0.4.1 (build 1388)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.1-53d4571) | `656e79f0a94114fe9ac6379d039069c2586d3c3c2c0a6a585cf25bdb93f78d68` |
+| The helper | `e59d556` | [Helper 0.4.2 (build 1491)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.2-e59d556) | `e253320efe8e271965e231945656dbcef813055318b12f30a1cac946fb0dee60` |
 | The app for Android | `c3d0e65` | [App 0.4.5 (build 22)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.5-c3d0e65) | `437757295f1f7ff85698ba66135d4275ab055914037e69379f551a58822b3c91` |
 | The app for iPhone, iPad and Apple TV | `53d4571` | 0.4.1 (build 1388) | At TestFlight since Dec 29, 2026, for the owner's own devices. Tried with the set, and not released with it |
 | RateCue | `dc19785` | [RateCue 0.11.6 (build 44)](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) | `62df84802a3a0144a39564fe1f54f6304a1d0fc0b4da5d6920a49b5ab5314e9f` |
 
 **The first set was complete at 7:30 PM on Dec 29, 2026:** helper 0.4.0, App 0.4.3, the Apple app's 0.4.0 and RateCue 0.11.6. That evening the owner saw lines of the lyrics light up late, on the iPad and the Apple TV more than on the Android tablet. A line that is bright as it is heard belongs to what has to be seen once, so the helper and both apps were mended before the week of listening: pull requests [240](https://github.com/troylefevre65/RateCue-Remote/pull/240), [241](https://github.com/troylefevre65/RateCue-Remote/pull/241) and [242](https://github.com/troylefevre65/RateCue-Remote/pull/242). Helper 0.4.1, App 0.4.4 and the Apple app's 0.4.1 were made from one commit, `53d4571`, shortly before midnight. RateCue stayed as it was.
 
-**This set is in place on every device since 9:06 AM on Dec 30, 2026.** By the helper's log each of the six paired remotes, two with Android and four of Apple's, has been connected with helper 0.4.1 by then, with the app of the table. The week of listening counts from there.
+**That set was in place on every device from 9:06 AM on Dec 30, 2026 on.** By the helper's log each of the six paired remotes, two with Android and four of Apple's, has been connected with helper 0.4.1 by then, with the app made with it. On Dec 31, 2026 two of its pieces were made anew: App 0.4.5, for the sentences on whose the lyrics are, and helper 0.4.2, for the silent Play. **The set of the table is in place since 2:02 PM that day,** and [the week of listening](#when) counts from there.
 
 **The lyrics have been seen as the second condition asks, on Dec 30, 2026:** the owner looked at them with the real Music on the Apple TV, on the iPad and on the Android tablet, [as another session wrote it down](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8231603230) at 12:05 PM. "Looking great" was said of the Apple TV, and "perfectly timed and in sync" of the iPad beside it with the same song. The Android tablet was looked at as well, and no fault was mentioned. Nothing was measured. Of that condition one thing is left, the Apple TV's own remote beside the lyrics. **It goes with the release of its app,** since Dec 31, 2026, when that app was taken out of what the beta releases.
 
