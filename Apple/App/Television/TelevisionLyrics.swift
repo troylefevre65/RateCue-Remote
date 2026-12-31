@@ -169,7 +169,8 @@ struct TelevisionLyrics: View {
     /// The line that is sung, with any that is begun with it, or the one that was gone to. For VoiceOver.
     private var spoken: String {
         guard let sheet else { return controller.lyrics.inPlace ?? "" }
-        if let chosen = going.chosen { return sheet.row(chosen)?.text ?? "" }
+        // Whose the words are stands under the last of them, and is heard with it.
+        if let chosen = going.chosen { return [sheet.row(chosen)?.text, chosen == sheet.rows.last?.id ? sheet.whose : nil].compactMap { $0 }.joined(separator: "\n") }
         return sheet.rows.filter { sheet.isSung($0, with: sung) }.map(\.text).joined(separator: "\n")
     }
 
@@ -201,6 +202,11 @@ private struct LyricLines: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: sheet.isTimed ? 14 : 4) {
                         ForEach(sheet.rows) { line($0).id($0.id) }
+                        // It comes up under the last line. No click is for it, and the remote does not stop at it.
+                        if let whose = sheet.whose {
+                            Text(whose).font(.system(size: 26)).foregroundColor(Look.dim).fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 24).padding(.top, 34)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, room.size.height * (sheet.isTimed ? Self.height : 0.12))
