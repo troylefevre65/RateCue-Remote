@@ -31,7 +31,7 @@ These are the versions that are planned. The app's Settings shows its own versio
 | Piece | Runs on | Version |
 | --- | --- | --- |
 | RateCue | The Mac | [0.11.6](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) |
-| RateCue Remote Helper | The Mac | [0.4.1](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.1-53d4571), which [its guide](INSTALL.md#the-short-way) gets by itself |
+| RateCue Remote Helper | The Mac | [0.4.2](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.2-e59d556), which [its guide](INSTALL.md#the-short-way) gets by itself |
 | RateCue Remote, the app | The phone or tablet | [0.4.5 (build 22)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.5-c3d0e65) |
 
 ## Setting it up
@@ -56,7 +56,7 @@ Two more things are set up once for each Mac, and both can wait:
 - **RateCue leaves your DAC as it is until you say otherwise.** At first it only shows the format. To have the DAC follow each track, choose it in RateCue's menu under **Select Output Device** and turn on **MIDI Setup Switcher (Beta)**. That works with a DAC on USB or Thunderbolt, while Music alone plays to it. Each change is a moment of silence. It has been tried with one DAC so far, on one Mac. On some Macs Music keeps the next track ready in [a second player](https://github.com/troylefevre65/RateCue/blob/main/MUSIC-BEHAVIOR.md#5-two-players), as it did on my MacBook Air, and no DAC has been tried there. If you use LosslessSwitcher, quit it first, or each undoes what the other sets.
 - **Is your account on the Mac not an administrator's?** Then RateCue cannot confirm a format, and every one stays an estimate, with `≈` before it. Its menu offers [a small log helper](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md#the-log-helper-for-an-account-that-is-not-an-administrator), which puts that right. For everybody, the tracks that Music had queued before RateCue was opened are estimates.
 - **RateCue does not open by itself after a restart** unless **Launch at Login** is on in its menu. The helper does, as soon as you are logged in. Before that no remote reaches the Mac: [what a restart takes](INSTALL.md#a-mac-without-a-display) is worth knowing before the first one.
-- **A Mac that sleeps may not answer.** Music keeps the Mac awake while it plays. After that it goes to sleep as its settings say. In trials on one Mac on Wi-Fi, with **Wake for network access** on, an app for Apple's devices and the one for Android each connected to a Mac that had just woken with its screen off. Whether opening an app wakes a sleeping Mac is not known. The Mac may go back to sleep soon after. And music that is started on a Mac woken that way may stay silent, though the remote says that it plays: it did so in every try, with either app, until the Mac was woken fully from elsewhere than the remote, as by connecting to its screen. Pause, play and skip from the remote did not help. So keep the Mac awake: turn on **Prevent automatic sleeping when the display is off** in System Settings under **Energy**. On a MacBook the same is under **Battery**, **Options**, for when it has its power adapter.
+- **A Mac that sleeps may not answer at once.** Music keeps the Mac awake while it plays. After that it goes to sleep as its settings say. Whether opening the app wakes it is not known. Mine is on Wi-Fi with **Wake for network access** on. It woke by itself again and again with its screen off, and the app was connected again by itself, until the next short sleep. **Play then wakes the Mac fully, and its screen comes on:** that takes helper 0.4.2, since with an older one the music stayed silent. After a long pause the sound took six seconds. To have the Mac there at any time, turn on **Prevent automatic sleeping when the display is off** in System Settings under **Energy**. On a MacBook the same is under **Battery**, **Options**, for when it has its power adapter.
 
 **And on the phone or tablet:** a VPN can keep the app from the Mac. [The app's page](Android/INSTALL.md#if-the-helper-cannot-be-reached) says what to do about it.
 
@@ -84,9 +84,8 @@ Two things may look like faults and are none. Play Next brings Music to the fron
 
 **An album may not start.** Music does not always take the album that it is handed. The helper hands it over once more then, and in my trials that was enough each time. Should it fail twice, Music plays the album whose page it still had open. The app says so at once, and names the track that plays and its album. Tap your choice again then.
 
-**Two are faults, and stay in this beta:**
+**One is a fault, and stays in this beta:**
 
-- **A station that is tapped twice.** Music can take a while to begin one, nine seconds after a restart of my Mac. A second tap just as it begins leaves the app at what it showed before for 15 seconds, with no title and no format of what plays. The music plays on. So tap a station once, and give it time.
 - **A Mac's clock that was fast and is set back.** The position and the lyrics in the app then run ahead of the music by as much. Go to another app and come back, and they are right again. In a night on my Mac the clock was never out by more than a few thousandths of a second, so you may never see it.
 
 **RateCue can miss a change of format.** I know eight cases, all from trials with a made-up DAC and a made-up Music. None was seen with the real Music.
