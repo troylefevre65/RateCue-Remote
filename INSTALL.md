@@ -237,6 +237,8 @@ Play Next goes by [Music's window](#musics-window-for-play-next). So far I have 
 
 **Setting it up takes the Mac's screen,** since macOS and Music ask their questions there. Connect a display for that time, or open the screen on another Mac with [Screen Sharing](https://support.apple.com/guide/mac-help/mh11848/mac).
 
+**Keep it from sleeping.** Turn on **Prevent automatic sleeping when the display is off** in System Settings under **Energy**. On a MacBook it is under **Battery**, **Options**, for when it has its power adapter. Music keeps the Mac awake only while it plays. On Dec 31, 2026 I put my Hi-Fi Mac to sleep, with nobody at its screen: opening the app woke it, and the remote said that Music played, but no sound came for the 1 minute 42 seconds that I waited. Pause, play and skip did not help. It began within about a second once I opened the Mac's screen on another device.
+
 **After every restart somebody has to log in.** The helper, RateCue and Music run in your account, so no remote reaches the Mac before that. There are three ways:
 
 - **By hand,** with a display and a keyboard for that moment. Whether Screen Sharing shows another Mac the login window I have not tried.
