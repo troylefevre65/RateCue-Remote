@@ -4,6 +4,8 @@ The record of milestone M1 of the [plan](../../PLAN.md#m1-find-out-what-music-wi
 
 Run on Dec 21, 2026 between 9:45 and 10:15 AM on the development Mac: a MacBook Air playing through its own speakers, macOS 27.3 (26C62), Music 1.7.3, RateCue 0.9.2. Everything was done with `remotectl`, which talks to Music through its scripting interface, and with short scripts for the questions `remotectl` has no command for. No Accessibility access was used. Nothing here was tried on the Hi-Fi Mac or with a DAC.
 
+**This is what was found that day.** The skips have been overtaken since: from Dec 26, 2026 the helper has Music go [straight to a chosen track](../../PLAN.md#straight-to-a-chosen-track) of an album, and skips only where that does not work.
+
 ## In short
 
 | Question | Answer | Runs |
@@ -139,7 +141,7 @@ RateCue does write `Holding current playback through transient Music observation
 
 ## What it means for the plan
 
-- **The skips stand.** A chosen track from the catalog is reached by skipping, checked by title.
+- **The skips stand.** A chosen track from the catalog is reached by skipping, checked by title. That was so until Dec 26, 2026: see the top of this page.
 - **The mute decision falls away.** There is nothing to hide and `mute` cannot be used.
 - **Play is sent until Music starts.**
 - **The helper needs two checks it did not have:** Music's volume at 0, where Music will not start, and the state Music does not come out of.
