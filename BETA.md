@@ -89,15 +89,15 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 ### When
 
-**The week begins anew with helper 0.4.2,** as the PC, the Hi-Fi Mac and the development Mac agreed on Dec 31, 2026, after the owner's word that the silent Play is mended first ([the count](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265214113)). In this order, each build, installation and release at the owner's word:
+**The week began anew with helper 0.4.2,** as the PC, the Hi-Fi Mac and the development Mac agreed on Dec 31, 2026, after the owner's word that the silent Play is mended first ([the count](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265214113)). In this order, each build, installation and release at the owner's word:
 
-1. **Helper 0.4.2 is built from `main` and signed,** with the four mends that are in the helper there: pull requests [255](https://github.com/troylefevre65/RateCue-Remote/pull/255), [258](https://github.com/troylefevre65/RateCue-Remote/pull/258), [259](https://github.com/troylefevre65/RateCue-Remote/pull/259) and [275](https://github.com/troylefevre65/RateCue-Remote/pull/275). It is not published yet.
-2. **It is tried at the Hi-Fi Mac with the real Music:** play after a real sleep, once with each app; a station that is tapped twice; and a song put next after a station that began late, as far as that can be brought about. The last one waits until the owner has said that the amplifier is turned down.
-3. **If it passes, that same file is published,** and a full week counts from the moment it was put in place.
+1. **Helper 0.4.2 was built from `main` and signed** on Dec 31, 2026, with the four mends that are in the helper there: pull requests [255](https://github.com/troylefevre65/RateCue-Remote/pull/255), [258](https://github.com/troylefevre65/RateCue-Remote/pull/258), [259](https://github.com/troylefevre65/RateCue-Remote/pull/259) and [275](https://github.com/troylefevre65/RateCue-Remote/pull/275).
+2. **It was tried at the Hi-Fi Mac with the real Music that afternoon, and passed:** [play after a real sleep](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265642269), [once with each app](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265697268); [a station that is tapped twice](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265771928); and [a song put next after a station that began late](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265805414), with the amplifier turned down. Not seen is a station that Music takes more than ten seconds to begin, which nobody can bring about at will. A test has it.
+3. **That same file is what is published,** once the owner has given the word.
 
-**The beta can go out a week after helper 0.4.2 is in place:** from Jan 8, 2027 on if that is on Jan 1, and a day later for each day after it. If the trial fails, the owner is asked how to go on. None of these is the day of the beta: that is the owner's to say.
+**The week of listening runs from 2:02 PM MST on Dec 31, 2026,** when the file was put in place, **to 2:02 PM on Jan 7, 2027.** From then on the beta can go out. That is not the day of the beta: the day is the owner's to say. A blocker that is found and mended begins the week anew.
 
-App 0.4.5 for Android is on the owner's tablet and phone since 1:51 PM on Dec 31, 2026, so it is in that week from its first minute. RateCue 0.11.6 stays as it is. The week that began at 9:06 AM on Dec 30, 2026 goes on until then as a trial, and no longer sets a date.
+App 0.4.5 for Android is on the owner's tablet and phone since 1:51 PM on Dec 31, 2026, so it is in that week from its first minute. RateCue 0.11.6 stays as it is. The week that began at 9:06 AM on Dec 30, 2026 ended with it, and sets no date.
 
 **The files that were listened to are the beta.** Nothing is built anew for it.
 
@@ -171,7 +171,7 @@ Each session fills in its own line when the piece is made: the version and the b
 - **Each app was connected soon after the Mac had woken with its screen off:** the Apple app within 5 s in two of the tries, and App 0.4.4 for Android after 31 s in another. After a second sleep that cut its connection, [the Apple app was connected again by itself](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8261475383). Whether opening an app wakes a Mac is not known: the network woke this one again and again with no app connected.
 - **Music that was started then was silent,** though the remotes said that it played. [Nothing on the remote ended that](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8262934403) in 1 minute 42 seconds. It did end within about a second of somebody opening the Mac's screen from another device.
 - **It is mended before the beta,** by the owner's word of that afternoon and by [the scale](#how-likely-and-how-serious). No session had called it a blocker, as long as the Mac is kept from sleeping. That is a step of [the setup](INSTALL.md#a-mac-without-a-display), and stands in [the notes](BETA-NOTES.md).
-- **For the mend** there is a way that worked [in one try](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8263027822): macOS is told that a user is active, and wakes fully. The helper in `main` does so when a remote starts music, and not for one that is merely open. It has not met the real Music yet.
+- **For the mend** there is a way that worked [in one try](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8263027822): macOS is told that a user is active, and wakes fully. Helper 0.4.2 does so when a remote starts music, and not for one that is merely open. [It passed](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265697268) with both apps the same afternoon.
 
 ## Who has agreed
 
