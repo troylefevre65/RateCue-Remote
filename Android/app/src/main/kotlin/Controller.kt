@@ -913,7 +913,7 @@ class Controller(private val context: Context) : Session.Listener {
                 // The star is shown only for a helper that says it, so this is a helper that was replaced by an older one.
                 is Outcome.Refused -> say(if (outcome.error.unknownRequest) "The helper on the Mac does not have the star. Nothing was changed." else outcome.error.message)
                 // A request that got no answer may have been taken. The state says how the mark stands.
-                is Outcome.Lost -> if (outcome.connected) say("The helper did not answer. The star is as the helper last read it.")
+                is Outcome.Lost -> Says.tapUnanswered(outcome, "The helper did not answer. The star is as the helper last read it.")?.let { say(it) }
             }
             tell()
         }
@@ -1985,8 +1985,7 @@ class Controller(private val context: Context) : Session.Listener {
             when (outcome) {
                 is Outcome.Done -> Unit
                 is Outcome.Refused -> say(outcome.error.message)
-                // With no connection, the line at the top of the screen already says so.
-                is Outcome.Lost -> if (outcome.connected) say("The helper did not answer.")
+                is Outcome.Lost -> Says.tapUnanswered(outcome)?.let { say(it) }
             }
         }
     }
