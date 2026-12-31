@@ -8,7 +8,8 @@ You need a Mac with Apple silicon, an Apple Music subscription, [RateCue](https:
 
 | In my films, pictures and pages | |
 | --- | --- |
-| The DAC's lights | Real, filmed, at their real speed |
+| The DAC's lights, where the film says "Real footage" | Real, filmed, at their real speed |
+| Every other DAC, Mac and amplifier in the films | Drawn |
 | Times, rates and counts | Measured on one Mac and one DAC, on the day that stands beside them |
 | Phones, tablets and televisions | Drawn, or pictures from an emulator or a simulator, unless a page says that it was a real one |
 | The music on their screens, with its covers and lyrics | **Made up for this project.** No real album looks like that, and you will not find it |
