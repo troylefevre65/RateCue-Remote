@@ -127,6 +127,11 @@ public final class HelperRuntime: RemoteBackend {
         /// How long Music is looked for each second once a remote asked for it, and has to be there.
         /// After it macOS is asked anew when a remote asks again.
         public var musicComesWithin = 20.0
+        /// When the Mac last woke from sleep, 0 for never.
+        public var lastWake: () -> Double = { 0 }
+        /// Tells macOS that a user is active, so that a Mac that the network woke wakes fully: `AfterASleep` has
+        /// why. False when macOS did not take it. Nil for a helper with no way to it, which does without.
+        public var saySomebodyIsThere: (() -> Bool)?
         /// A service outside the Mac that has the words of tracks. Nil for a helper with no way to one,
         /// which says so when asked. `LyricsLookup` has when it is asked, and it is told of no track before
         /// a remote's listener has said that it may be.
@@ -265,6 +270,7 @@ public final class HelperRuntime: RemoteBackend {
     static let toldWithin = 3.0
     private var between = BetweenTracks()
     private var standstill = Standstill()
+    private var afterASleep: AfterASleep
     private var station = StationWatch()
     private var afterAnError = AfterAnError()
     /// How soon Music is looked at again after a look that fell between two tracks.
@@ -450,6 +456,7 @@ public final class HelperRuntime: RemoteBackend {
     /// `musicQueue` is the main queue in the helper, because AppleScript is run on the main thread.
     public init(parts: Parts, server: RemoteServer, serverQueue: DispatchQueue, musicQueue: DispatchQueue) {
         self.parts = parts
+        afterASleep = AfterASleep(wake: parts.lastWake())
         self.server = server
         self.serverQueue = serverQueue
         self.musicQueue = musicQueue
@@ -569,6 +576,7 @@ public final class HelperRuntime: RemoteBackend {
                 // A skip can be what brings Music to a track that it cannot play. Anything else is the
                 // remote's own word on what is to be heard.
                 if action != .next { self.afterAnError.aRemoteActs(at: self.parts.clock()) }
+                if [.play, .playpause, .next, .back, .previous].contains(action) { self.beHeard() }
                 // Where Music stands at a track that it does not play, a play is for the music to go on.
                 // So is a skip, and Music may stand still at the track after it too.
                 let left = [.play, .playpause, .next].contains(action) ? self.standstill.standsAt(Clocks.continuous()) : nil
@@ -1626,6 +1634,15 @@ public final class HelperRuntime: RemoteBackend {
 
     // MARK: Playing
 
+    /// A remote starts music: on a Mac that has slept since music was last heard, macOS is told that a user is
+    /// active. Without that the music may be silent. On the Music queue, before Music is told.
+    private func beHeard() {
+        guard let say = parts.saySomebodyIsThere, afterASleep.mayBeSilent(wake: parts.lastWake()) else { return }
+        log(say()
+            ? "The Mac has slept since music was last heard. A remote starts music, so macOS was told that a user is active."
+            : "The Mac has slept since music was last heard, and macOS did not take the word that a user is active. The music may be silent.")
+    }
+
     /// What Music's own Remote service is asked in the middle of a play sequence, on the queue that
     /// service is asked on. The sequence waits for the answer. Nothing on that queue waits for the
     /// queue of a play sequence, so the two cannot come to wait for each other.
@@ -1663,6 +1680,7 @@ public final class HelperRuntime: RemoteBackend {
                 self.setSequenceRunning(true)
                 defer { self.setSequenceRunning(false) }
                 self.nothingStandsAnyMore()
+                self.beHeard()
                 do {
                     let result = try self.service.play(
                         reference, album: album, country: self.parts.country, shuffle: shuffle,
@@ -2175,6 +2193,7 @@ public final class HelperRuntime: RemoteBackend {
             let seen = Clocks.continuous()
             isBetweenTracks = between.take(now, at: seen)
             standstill.take(now, at: seen)
+            afterASleep.take(now, at: seen, wake: parts.lastWake())
             station.take(now, at: seen)
             isAStation = station.plays(now)
             if now.state == .playing { lastPlayedAt = seen }

@@ -316,6 +316,7 @@ final class Rig {
         search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil,
         libraryNumbers: (any LibraryNumbering)? = nil, libraryNumbersWaitedFor: Double? = nil, libraryNumbersKeptFor: Double? = nil,
         libraryNumbersNotAskedAgainFor: Double? = nil, lyrics: (any LyricsService)? = nil,
+        lastWake: (() -> Double)? = nil, saySomebodyIsThere: (() -> Bool)? = nil,
         clock: (() -> Date)? = nil, rateCue: @escaping () -> RateCueStatus? = { nil }
     ) throws {
         self.music = music
@@ -342,6 +343,8 @@ final class Rig {
             artwork: { try music.artwork(ofTrack: $0) }
         )
         if let clock { parts.clock = clock }
+        if let lastWake { parts.lastWake = lastWake }
+        parts.saySomebodyIsThere = saySomebodyIsThere
         if let originalsWithin { parts.originalsWithin = originalsWithin }
         if let originalsUntil { parts.originalsUntil = originalsUntil }
         music.picture = Rig.png
