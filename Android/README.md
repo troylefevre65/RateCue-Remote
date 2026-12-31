@@ -4,7 +4,7 @@ The remote itself: pairing, Now Playing, the transport controls, the format as R
 
 **To use the app,** [USING.md](USING.md) is one short page for whoever has it paired. **To put it on a phone without building it,** [INSTALL.md](INSTALL.md) has the steps, written for somebody who has not installed an app from a file before. It takes a released app, which is a release of this repository whose name begins "App". The owner gave the word for the first on Dec 25, 2026.
 
-As of Dec 31, 2026, App 0.4.5 is released. It is on the owner's phone, which has Android 7.0, and on the owner's tablet, an 8.7-inch one with Android 16. Both are paired with the helper on the Hi-Fi Mac. The app also runs on emulated phones and tablets with Android 6 to 17, against a stand-in for the helper. [What was seen working, and what was not](#what-was-seen-working-and-what-was-not) says how far each goes, and [TRIALS.md](TRIALS.md) has the record of every trial.
+As of Dec 31, 2026, App 0.4.6 is released. App 0.4.5 is on the owner's phone, which has Android 7.0, and on the owner's tablet, an 8.7-inch one with Android 16. Both are paired with the helper on the Hi-Fi Mac. The app also runs on emulated phones and tablets with Android 6 to 17, against a stand-in for the helper. [What was seen working, and what was not](#what-was-seen-working-and-what-was-not) says how far each goes, and [TRIALS.md](TRIALS.md) has the record of every trial.
 
 ## What it holds to
 
@@ -421,6 +421,8 @@ On Dec 25, 2026 the first was run on the PC at `2a1e890`. The file it made is si
 **The twenty-first is `app-0.4.4-53d4571`,** "App 0.4.4 (build 21)", published at 23:51 on Dec 29, 2026 by the same script, from `main` at `53d4571`, with 734 tests passing and lint finding nothing. What GitHub has is the file that was made. It has one mend since the twentieth: [the lyrics](#lyrics-on-a-tablet) light up in time. [The record](TRIALS.md#dec-29-2026) has the measurements. Its code is that of the file built at `5c7f94f`, which went over the released App 0.4.3 on emulated devices with Android 7.0, 14, 16 and 17, and passed the 21 checks on three of them.
 
 **The twenty-second is `app-0.4.5-c3d0e65`,** "App 0.4.5 (build 22)", published at 13:51 on Dec 31, 2026, with 735 tests passing and lint finding nothing. It was built by the same script, and from `c3d0e65` and not from `main`: that is the twenty-first with one change, as [the beta's plan](../BETA.md#after-the-lock) has it. What GitHub has is the file that was made. Under the last line of [the lyrics](#lyrics-on-a-tablet) it says whose they are. [The record](TRIALS.md#every-installation) has how it was tried.
+
+**The twenty-third is `app-0.4.6-fdf210b`,** "App 0.4.6 (build 23)", published at 15:53 on Dec 31, 2026, from `fdf210b` and not from `main`: the twenty-second with one change. What GitHub has is the file that was made. A tap that may have been lost with the connection is said. [The record](TRIALS.md#every-installation) has how it was tried.
 
 The app compiles against Android 37 because OkHttp's Android library asks for that. It targets Android 16 (36) and runs from Android 6 (23), which the owner's phone came with. It does not target 37 yet: an app that does has to ask for leave to use the home network, and this one does not ask yet.
 

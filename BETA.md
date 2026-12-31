@@ -98,7 +98,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 **The week of listening runs from 2:02 PM MST on Dec 31, 2026,** when the file was put in place, **to 2:02 PM on Jan 7, 2027.** From then on the beta can go out. That is not the day of the beta: the day is the owner's to say. A blocker that is found and mended begins the week anew.
 
-App 0.4.5 for Android is on the owner's tablet and phone since 1:51 PM on Dec 31, 2026, so it is in that week from its first minute. **A new App for Android with the mend of [a tap that is lost](#how-likely-and-how-serious) comes in within the week,** and does not begin it anew: RateCue and the helper do not change. The PC, the Hi-Fi Mac and the development Mac agreed that the owner listens with that App for two days at the least. The date stands if it is on the owner's tablet by 2:02 PM on Jan 5, 2027, and is two days after that otherwise. The last word on it is the owner's. RateCue 0.11.6 stays as it is. The week that began at 9:06 AM on Dec 30, 2026 ended with it, and sets no date.
+App 0.4.5 for Android is on the owner's tablet and phone since 1:51 PM on Dec 31, 2026, so it is in that week from its first minute. **A new App for Android with the mend of [a tap that is lost](#how-likely-and-how-serious) comes in within the week,** App 0.4.6, released at the owner's word at 3:53 PM on Dec 31, 2026. It does not begin the week anew: RateCue and the helper do not change. The PC, the Hi-Fi Mac and the development Mac agreed that the owner listens with that App for two days at the least. The date stands if it is on the owner's tablet by 2:02 PM on Jan 5, 2027, and is two days after that otherwise. The last word on it is the owner's. RateCue 0.11.6 stays as it is. The week that began at 9:06 AM on Dec 30, 2026 ended with it, and sets no date.
 
 **The files that were listened to are the beta.** Nothing is built anew for it.
 
@@ -159,7 +159,7 @@ Each session fills in its own line when the piece is made: the version and the b
 | Piece | Made from | Version and build | Checksum |
 | --- | --- | --- | --- |
 | The helper | `e59d556` | [Helper 0.4.2 (build 1491)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.2-e59d556) | `e253320efe8e271965e231945656dbcef813055318b12f30a1cac946fb0dee60` |
-| The app for Android | `c3d0e65` | [App 0.4.5 (build 22)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.5-c3d0e65) | `437757295f1f7ff85698ba66135d4275ab055914037e69379f551a58822b3c91` |
+| The app for Android | `fdf210b` | [App 0.4.6 (build 23)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.6-fdf210b) | `ce6202622896480e8630cb79d4e64d204866dfe71a991a93a960f9aaff4cb7c1` |
 | The app for iPhone, iPad and Apple TV | `efd7d90` | 0.4.3 (build 1390) | At TestFlight since Dec 31, 2026, for the owner's own devices. Tried with the set, and not released with it |
 | RateCue | `dc19785` | [RateCue 0.11.6 (build 44)](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) | `62df84802a3a0144a39564fe1f54f6304a1d0fc0b4da5d6920a49b5ab5314e9f` |
 
