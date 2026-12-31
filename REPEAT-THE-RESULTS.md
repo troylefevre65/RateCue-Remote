@@ -43,14 +43,14 @@ On my Mac, which logs in by itself, the helper was ready after 72 seconds and th
 
 ### 4. Music on a Mac that slept
 
-This one shows a fault. With helper 0.4.1 you may see it, and a later helper is to mend it.
+Helper 0.4.1 had a fault here, and 0.4.2 mends it.
 
 1. Pause the music and close the app on every device.
 2. At the Mac's own display, choose **Sleep** from the Apple menu, and wait a minute. While its screen is shared a Mac does not sleep fully.
 3. Open the app and tap **Play** once.
 4. Wait a minute, and note whether there is sound and whether the song's time moves.
 
-On my Mac the app was connected and said that the song played, the time stood still, and there was no sound until the Mac was woken fully from elsewhere. `pmset -g log` in Terminal says when the Mac slept and woke. A `DarkWake` is a wake with the screen off.
+On my Mac, with helper 0.4.2, the Mac's screen came on with the tap, and the sound came six seconds later with the Android app and half a second later with an iPhone, one try each. With 0.4.1 the app said that the song played, the time stood still, and there was no sound until the Mac was woken fully from elsewhere. `pmset -g log` in Terminal says when the Mac slept and woke. A `DarkWake` is a wake with the screen off.
 
 ## Tell what came out
 
