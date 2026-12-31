@@ -66,7 +66,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
   - The week of listening does not begin anew. The owner's devices stay on 0.4.1 until it is over, unless the owner says otherwise, and until then the demo is tried in simulators.
   - The beta does not wait for it.
 - **A second thing comes in by the owner's word: whose the lyrics are, under the last line of them.** The owner said on Dec 31, 2026: "yes, write the full three sentences for the Apple app now. If we have to delay the Beta by a day or two update the release schedule. Put it to the team for their votes." The sentences are: "Lyrics belong to their writers and publishers. Provided by LRCLIB, a community database. RateCue Remote claims no rights in them." They are a courtesy and no permission, and no page says otherwise. [All four sessions said yes](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8264520101) to these terms:
-  - **Android:** a new App 0.4.5, made from `c3d0e65`, which is `53d4571` with the sentences and nothing else ([pull request 277](https://github.com/troylefevre65/RateCue-Remote/pull/277)). It takes the place of App 0.4.4 in the beta once the owner has given the word for its release and it is on the owner's tablet.
+  - **Android:** a new App 0.4.5, made from `c3d0e65`, which is `53d4571` with the sentences and nothing else ([pull request 277](https://github.com/troylefevre65/RateCue-Remote/pull/277)). It takes the place of App 0.4.4 in the beta. It was released at the owner's word at 1:51 PM on Dec 31, 2026, and is on the owner's tablet and phone since that minute.
   - **The helper and RateCue stay as they are.** The helper's answer names LRCLIB already, and the app goes by that.
   - **iPhone, iPad and Apple TV:** in `main` and with that app's next build ([pull request 278](https://github.com/troylefevre65/RateCue-Remote/pull/278)). The owner's devices stay on 0.4.1 through the listening, unless the owner says otherwise.
   - **The dates** are under [When](#when).
@@ -92,7 +92,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 | | |
 | --- | --- |
 | The week of listening | From 9:06 AM MST on Dec 30, 2026 to 9:06 AM on Jan 6, 2027. It goes on, and counts for the helper and for RateCue |
-| App 0.4.5 for Android | Listened to for two days at least, the lyrics on the tablet among it |
+| App 0.4.5 for Android | On the owner's tablet since 1:51 PM on Dec 31, 2026. Listened to for two days at least, the lyrics on the tablet among it |
 | The beta can go out | From 9:06 AM on Jan 6, 2027 on, if App 0.4.5 is on the owner's tablet by 9:06 AM on Jan 4. If it comes later, two days after it is there, and at 9:06 AM on Jan 8 at the latest. If it is not there by 9:06 AM on Jan 6, the owner is asked how to go on |
 
 For this one file the rule that a new one begins the week anew is set aside, by the owner's "a day or two". It holds again if the file has any other change in it, or if a blocker is found. None of these is the day of the beta: that is the owner's to say.
@@ -130,7 +130,7 @@ Each session fills in its own line when the piece is made: the version and the b
 | Piece | Made from | Version and build | Checksum |
 | --- | --- | --- | --- |
 | The helper | `53d4571` | [Helper 0.4.1 (build 1388)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.1-53d4571) | `656e79f0a94114fe9ac6379d039069c2586d3c3c2c0a6a585cf25bdb93f78d68` |
-| The app for Android | `53d4571` | [App 0.4.4 (build 21)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.4-53d4571) | `cdcaafb9f45cc6075d2f9769b244fd420dd51b2335c696c6378d825883c9a26d` |
+| The app for Android | `c3d0e65` | [App 0.4.5 (build 22)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.5-c3d0e65) | `437757295f1f7ff85698ba66135d4275ab055914037e69379f551a58822b3c91` |
 | The app for iPhone, iPad and Apple TV | `53d4571` | 0.4.1 (build 1388) | At TestFlight since Dec 29, 2026, for the owner's own devices. Tried with the set, and not released with it |
 | RateCue | `dc19785` | [RateCue 0.11.6 (build 44)](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) | `62df84802a3a0144a39564fe1f54f6304a1d0fc0b4da5d6920a49b5ab5314e9f` |
 

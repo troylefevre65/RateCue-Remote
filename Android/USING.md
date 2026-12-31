@@ -64,7 +64,7 @@ Nothing else that the app does changes your library. With either of the two, a t
 
 A tablet has them, and so does a phone that folds, once it is opened out. Other phones do not yet. Tap **Lyrics** under the track's names. The first time, the app asks whether your Mac may get them from LRCLIB, a free service on the web, and says what LRCLIB is told.
 
-The line that is sung is bright. Tap a line to have the music go on from there. Not every song has lyrics, and some have them without their times.
+The line that is sung is bright. Tap a line to have the music go on from there. Not every song has lyrics, and some have them without their times. Under the last line it says whose they are.
 
 ## Leave it standing
 
