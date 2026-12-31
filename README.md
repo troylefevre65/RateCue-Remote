@@ -6,7 +6,7 @@ RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening
 
 ![Five devices with RateCue Remote, all at the same second of the same track: a television, and in front of it an iPad, an iPhone, an Android phone and an Android tablet. Each shows the track's cover, its format, 96 kHz / 24-bit, in green, and the words Dynamic master: −17 LUFS. The iPad and the tablet have a search of Apple Music beside it, and a button for the lyrics.](Apple/Screenshots/devices.jpg)
 
-*The phone and the tablet at the right have the app for Android, which [can be had now](Android/INSTALL.md). The television, the iPad and the iPhone have the one for Apple's devices, which is [being made](Apple/README.md) and is not released. There are more pictures of [the app for Android](Android/README.md#how-it-looks) and of [the app for Apple's devices](Apple/README.md#how-it-looks). Every song, artist and cover in them is made up.*
+*The phone and the tablet at the right have the app for Android, which [can be had now](Android/INSTALL.md). The television, the iPad and the iPhone have the one for Apple's devices, which is [being made](Apple/README.md) and is not released. There are more pictures of [the app for Android](Android/README.md#how-it-looks) and of [the app for Apple's devices](Apple/README.md#how-it-looks). Every song, artist and cover in them is made up: [repeat my results](REPEAT-THE-RESULTS.md) says what is real.*
 
 ## Getting it
 
@@ -58,6 +58,7 @@ RateCue-Remote/
   PLAN.md              what is known, the milestones, the tests, the risks, the open decisions
   INSTALL.md           installing the helper on the Mac that plays the music
   BETA-NOTES.md        for whoever tries the first beta: what to know before it, and how to report
+  REPEAT-THE-RESULTS.md  for whoever wants to see the same: what is real, and what to repeat
   BETA.md              when features are locked before the first beta, and what makes a set the beta
   CONTRIBUTING.md      for whoever wants to change something: the checks, and what a change must keep
   CHANGELOG.md         what changed, release by release, in the helper and in the two apps
@@ -104,6 +105,7 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 - [Plan](PLAN.md): the evidence so far, the milestones with what ends each, the test plan, the risks, and the decisions still open.
 - [Installation](INSTALL.md): putting the helper on the Mac that plays the music, and pairing a remote with it.
 - [The notes for the first beta](BETA-NOTES.md): what to know before you try it.
+- [Repeat my results](REPEAT-THE-RESULTS.md): what in my films and pictures is real, and how to see the same with your own Mac.
 - [The first beta](BETA.md): when features are locked before it, what waits until after it, and what makes a set of releases the beta.
 - [Contributing](CONTRIBUTING.md): how to report a fault and how to change something, the check of each part, and what a change must keep.
 - [Changelog](CHANGELOG.md): what changed in each release of the helper and of the two apps.
