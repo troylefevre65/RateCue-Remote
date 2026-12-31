@@ -43,7 +43,7 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **At a change of track:** a format that is never the track before's. For a second, a remote can show the next track's title beside the format of the track before, where the helper's look falls between Music's change and RateCue's. RateCue's status does not say which track its format is of, so the helper cannot tell. It takes a new field there, and the helper then passes a format on only for the track that Music shows. Seen on a tablet on Dec 29, 2026, and [the beta's notes](BETA-NOTES.md) name it.
 - **On the Mac:** a helper that installs itself when it is opened, a released helper for Intel, and Play Next where Music is not in English.
 - **In a pairing:** apps and `remotectl` that take twelve digits and no longer six. The set's helper shows twelve, and the pages say to type them all.
-- **In a store:** versions for Google Play and the App Store.
+- **In a store:** a version for Google Play. The app for iPhone, iPad and Apple TV goes to the App Store after the beta: [what that takes](#after-the-beta-the-app-for-iphone-ipad-and-apple-tv) is below.
 - **In RateCue:** the mends for eight cases that are known from trials with a made-up DAC alone. In them the DAC is left at another track's format, is set once more than it had to be, or a format that is right is not shown as confirmed. [Its guide](https://github.com/troylefevre65/RateCue/blob/main/DEVELOPER-ENGINEER.md#a-made-up-device) has them under "Known failures".
 
 The beta's notes say what of this a listener would run into: the store of the United States, Apple silicon, Music in English for Play Next, and RateCue's eight cases.
@@ -64,6 +64,8 @@ The beta's notes say what of this a listener would run into: the store of the Un
 ## From the lock to the beta
 
 **The beta is one set of releases that were tried together:** the helper, the app for Android, the app for iPhone, iPad and Apple TV, and the RateCue they were tried with. The helper and both apps got the number 0.4.0 for the first set made after the lock, so that anybody sees what belongs together. A mend counts the last figure up, each piece for itself, and [the table](#the-set) has the numbers as they are now. StreamWatch is a companion for the developer and no part of the set. It is locked with its 0.6.0.
+
+**The app for iPhone, iPad and Apple TV is tried with the set and is not released with it.** The owner said on Dec 31, 2026, as [the QA reviewer passed it on](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8260743558), that this app comes out as a first version of its own once the beta is out, and likely by the App Store. So the beta that somebody can get is the helper, the app for Android and RateCue. The owner's own devices keep the app from TestFlight, and it stays in the week of listening, since that tries the helper too. Pages and films say of it: "built, not out yet".
 
 **A set becomes the beta when all four are so:**
 
@@ -86,6 +88,18 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 **The owner says** when the beta goes out, to whom and by which way, and gives the word for each release, upload and installation, as until now.
 
+## After the beta: the app for iPhone, iPad and Apple TV
+
+All four sessions said yes to this on Dec 31, 2026. Nothing of it is begun before the beta is out, and nothing at Apple before the owner's word.
+
+- **What the store shows about the developer** is for the owner to decide, and it comes first.
+- **A way to use the app without a Mac,** for Apple's reviewer and for whoever installs it before the helper: made-up music alone, a mark that says so, a way out, and nothing sent. It is a new screen, so it waits for the end of the lock.
+- **A privacy policy,** in the app and at the store. It says what the helper asks for on the web as well, since that is what a listener wants to know.
+- **Nowhere called a beta:** the app, its page at the store, and the page to which its first screen leads, as far as that speaks of the app and the helper.
+- **The helper as 1.0.0 with it.** It is another file than the beta's, so it is tried with the real Music and listened with for some days, as the beta's was. The app for Android goes to 1.0.0 then too. RateCue stays in beta: it was tried with one DAC.
+- **The protocol is settled before that.** The store updates the app by itself, and nobody updates the helper with it. From 1.0 on fields and requests are only added, and the app says in plain words when a helper is too old for it.
+- **Tried before it is sent to Apple:** the very build that is submitted, on the owner's own devices, with the helper of the beta and with the newest, and the Apple TV's own remote beside the lyrics.
+
 ## The set
 
 Each session fills in its own line when the piece is made: the version and the build, the commit, and the file's SHA-256 or the build at TestFlight.
@@ -94,14 +108,14 @@ Each session fills in its own line when the piece is made: the version and the b
 | --- | --- | --- | --- |
 | The helper | `53d4571` | [Helper 0.4.1 (build 1388)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.1-53d4571) | `656e79f0a94114fe9ac6379d039069c2586d3c3c2c0a6a585cf25bdb93f78d68` |
 | The app for Android | `53d4571` | [App 0.4.4 (build 21)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.4-53d4571) | `cdcaafb9f45cc6075d2f9769b244fd420dd51b2335c696c6378d825883c9a26d` |
-| The app for iPhone, iPad and Apple TV | `53d4571` | 0.4.1 (build 1388) | At TestFlight since Dec 29, 2026, for the owner's own devices. No file of it is released |
+| The app for iPhone, iPad and Apple TV | `53d4571` | 0.4.1 (build 1388) | At TestFlight since Dec 29, 2026, for the owner's own devices. Tried with the set, and not released with it |
 | RateCue | `dc19785` | [RateCue 0.11.6 (build 44)](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) | `62df84802a3a0144a39564fe1f54f6304a1d0fc0b4da5d6920a49b5ab5314e9f` |
 
 **The first set was complete at 7:30 PM on Dec 29, 2026:** helper 0.4.0, App 0.4.3, the Apple app's 0.4.0 and RateCue 0.11.6. That evening the owner saw lines of the lyrics light up late, on the iPad and the Apple TV more than on the Android tablet. A line that is bright as it is heard belongs to what has to be seen once, so the helper and both apps were mended before the week of listening: pull requests [240](https://github.com/troylefevre65/RateCue-Remote/pull/240), [241](https://github.com/troylefevre65/RateCue-Remote/pull/241) and [242](https://github.com/troylefevre65/RateCue-Remote/pull/242). Helper 0.4.1, App 0.4.4 and the Apple app's 0.4.1 were made from one commit, `53d4571`, shortly before midnight. RateCue stayed as it was.
 
 **This set is in place on every device since 9:06 AM on Dec 30, 2026.** By the helper's log each of the six paired remotes, two with Android and four of Apple's, has been connected with helper 0.4.1 by then, with the app of the table. The week of listening counts from there.
 
-**The lyrics have been seen as the second condition asks, on Dec 30, 2026:** the owner looked at them with the real Music on the Apple TV, on the iPad and on the Android tablet, [as another session wrote it down](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8231603230) at 12:05 PM. "Looking great" was said of the Apple TV, and "perfectly timed and in sync" of the iPad beside it with the same song. The Android tablet was looked at as well, and no fault was mentioned. Nothing was measured. Of that condition two things are left: the Apple TV's own remote beside the lyrics, and a Mac that sleeps.
+**The lyrics have been seen as the second condition asks, on Dec 30, 2026:** the owner looked at them with the real Music on the Apple TV, on the iPad and on the Android tablet, [as another session wrote it down](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8231603230) at 12:05 PM. "Looking great" was said of the Apple TV, and "perfectly timed and in sync" of the iPad beside it with the same song. The Android tablet was looked at as well, and no fault was mentioned. Nothing was measured. Of that condition two things are left: the Apple TV's own remote beside the lyrics, and a Mac that sleeps. **The Mac that sleeps holds the beta up. The Apple TV's remote goes with the release of its app,** since Dec 31, 2026, when that app was taken out of what the beta releases.
 
 ## Who has agreed
 
