@@ -68,7 +68,7 @@ Nothing else that the app does changes your library. With either of the two, a t
 
 An iPad and an Apple TV have them, and an iPhone does not yet. Tap **Lyrics** beside **Up Next**. On an Apple TV it is the speech bubble beside the star. The first time, the app asks whether your Mac may get them from LRCLIB, a free service on the web, and says what LRCLIB is told.
 
-The line that is sung is bright. Tap a line to have the music go on from there. On an Apple TV, go up or down to a line and click it, or go left to the controls. Not every song has lyrics, and some have them without their times.
+The line that is sung is bright. Tap a line to have the music go on from there. On an Apple TV, go up or down to a line and click it, or go left to the controls. Not every song has lyrics, and some have them without their times. Under the last line it says whose the words are: they belong to their writers and publishers, and not to this project.
 
 ## Leave it standing
 

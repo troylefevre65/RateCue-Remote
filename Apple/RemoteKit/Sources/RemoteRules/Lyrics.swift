@@ -59,6 +59,8 @@ public struct LyricsSheet: Equatable, Sendable {
     public let isTimed: Bool
     /// Whom the words are from, where somebody is to be named.
     public let credit: String?
+    /// Whose the words are, for the end of them. Nil where they are not from a service that this app knows.
+    public let whose: String?
 
     /// Nil where there are no words to show.
     ///
@@ -72,6 +74,7 @@ public struct LyricsSheet: Equatable, Sendable {
         guard lines.contains(where: { !$0.text.isEmpty }) else { return nil }
         rows = lines.enumerated().map { Row(id: $0.offset, at: $0.element.at, text: $0.element.text) }
         credit = lyrics.credit
+        whose = lyrics.from == LyricsWatch.lrclib ? LyricsWatch.whoseOfLRCLIB : nil
     }
 
     private static func timed(_ lines: [Lyrics.Line]) -> [Lyrics.Line] {

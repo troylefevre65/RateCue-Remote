@@ -209,6 +209,9 @@ public final class LyricsWatch {
     public static let leaveTitle = "Get lyrics from LRCLIB?"
     public static let ofLRCLIB = "The lyrics come from LRCLIB, a free service on the web. While this page is open, the Mac sends it the title, artist, album and length of each track that plays, one of your own library too."
     public static let leaveAnswers = ["Not now", "Get lyrics"]
+    /// What stands after the last line, at the owner's wish of Dec 31, 2026. It says whose the words are. It is no permission to show them,
+    /// and nothing is to say that it is.
+    public static let whoseOfLRCLIB = "Lyrics belong to their writers and publishers. Provided by LRCLIB, a community database. RateCue Remote claims no rights in them."
     /// What Settings says under the switch that takes the answer back, or gives it.
     public static let ofTheSwitch = "The lyrics come from LRCLIB, a free service on the web. With this on, the Mac sends it the title, artist, album and length of each track that plays while the lyrics are open here, one of your own library too. With it off, nothing new is looked up for this device. Lyrics that the Mac has already are shown either way."
 }

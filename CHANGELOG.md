@@ -253,6 +253,7 @@ It goes to my own devices by TestFlight, and nobody else can get a build yet. Wh
 ### In `main`, for the next one
 
 - **Try without a Mac.** The first screen has a button for a demo with made-up music, for whoever has the app and no Mac set up yet. It plays nothing, looks for no Mac and sends nothing, and "Demo" stands on every page of it ([#270]).
+- **The end of the lyrics says whose they are.** Under the last line: "Lyrics belong to their writers and publishers. Provided by LRCLIB, a community database. RateCue Remote claims no rights in them." It stands there with the words of LRCLIB alone, and not where a track has none ([#278]).
 
 ### 0.4.1, build 1388, Dec 29, 2026
 
@@ -410,3 +411,4 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#259]: https://github.com/troylefevre65/RateCue-Remote/pull/259
 [#270]: https://github.com/troylefevre65/RateCue-Remote/pull/270
 [#275]: https://github.com/troylefevre65/RateCue-Remote/pull/275
+[#278]: https://github.com/troylefevre65/RateCue-Remote/pull/278
