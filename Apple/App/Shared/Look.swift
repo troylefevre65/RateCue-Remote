@@ -20,7 +20,7 @@ final class Options: ObservableObject {
 }
 
 /// The colors of the app, the same as on Android. Green is a format RateCue confirms, and amber one it
-/// estimates.
+/// estimates. One of the demo is neither, and has the color of the names.
 enum Look {
     static let background = color(light: 0xF6F7F9, dark: 0x07090C)
     /// What the library is on in an iPad's window. The ground's color comes through it.
@@ -51,7 +51,7 @@ enum Look {
         UIColor(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 
-    static func format(_ format: RemoteState.Format) -> Color { format.confirmed ? confirmed : estimate }
+    static func format(_ format: RemoteState.Format) -> Color { format.isOfTheDemo ? text : format.confirmed ? confirmed : estimate }
 }
 
 extension View {
@@ -59,17 +59,18 @@ extension View {
     /// for that one alone. An Apple TV takes a page that says nothing of its look as one in the system's, and that is dark as a rule.
     ///
     /// A page that a finger opened also says when it is in its place, for the second of two taps. On an Apple TV the focus says so.
-    func inTheChosenLook() -> some View { modifier(ChosenLook()) }
+    ///
+    /// `marked` is false for a page that has the demo's mark within it.
+    func inTheChosenLook(marked: Bool = true) -> some View { modifier(ChosenLook(marked: marked)) }
 }
 
 private struct ChosenLook: ViewModifier {
+    let marked: Bool
     @EnvironmentObject private var options: Options
-    #if os(iOS)
     @EnvironmentObject private var controller: Controller
-    #endif
 
     func body(content: Content) -> some View {
-        let page = content.preferredColorScheme(options.light ? .light : .dark)
+        let page = Group { if marked { content.demoMarked() } else { content } }.preferredColorScheme(options.light ? .light : .dark)
         #if os(iOS)
         page.background(Coming(controller: controller).frame(width: 0, height: 0))
         #else

@@ -14,7 +14,7 @@ private struct ShownAlone: ViewModifier {
 
     func body(content: Content) -> some View {
         content.fullScreenCover(isPresented: Binding(get: { stage.isAlone }, set: { if !$0 { stage.watch.touched() } })) {
-            TelevisionAlone { stage.watch.touched() }.inTheChosenLook()
+            TelevisionAlone { stage.watch.touched() }.inTheChosenLook(marked: false)
         }
     }
 }
@@ -106,6 +106,7 @@ private struct TelevisionAlone: View {
             HStack(alignment: .center, spacing: 90) {
                 TrackPicture(alone: true).frame(width: 740, height: 740)
                 VStack(alignment: .leading, spacing: 40) {
+                    if controller.isDemo { DemoMark().font(.system(size: 34)) }
                     if let track = controller.state?.track {
                         VStack(alignment: .leading, spacing: 14) {
                             Text(Says.named(track)).font(.system(size: 72, weight: .bold)).foregroundColor(Look.text).lineLimit(3).minimumScaleFactor(0.6)

@@ -340,6 +340,7 @@ private struct PocketAlone: View {
 
     private func track(_ sizes: Sizes, _ side: HorizontalAlignment, _ part: CGFloat) -> some View {
         VStack(alignment: side, spacing: sizes.gap * part) {
+            if controller.isDemo { DemoMark().font(.system(size: sizes.note * part)) }
             if let track = controller.state?.track {
                 VStack(alignment: side, spacing: sizes.gap * part * 0.35) {
                     Text(Says.named(track)).font(.system(size: sizes.title * part, weight: .bold)).foregroundColor(Look.text).lineLimit(3).minimumScaleFactor(0.6)

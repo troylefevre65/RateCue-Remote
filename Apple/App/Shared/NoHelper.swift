@@ -32,7 +32,10 @@ struct NoHelper: View {
             } else {
                 HStack(alignment: .top, spacing: Measure.margin) {
                     MacsHalf().frame(width: 1080)
-                    Part(2, Says.firstPair) { button }
+                    VStack(spacing: Measure.margin) {
+                        Part(2, Says.firstPair) { button }
+                        demo
+                    }
                 }
             }
         }
@@ -47,6 +50,7 @@ struct NoHelper: View {
                             what
                             if !removed { MacsHalf() }
                             if !atTheFoot { if removed { button } else { Part(2, Says.firstPair) { button } } }
+                            if !removed { demo }
                         }
                         .frame(maxWidth: Self.column)
                         .padding(Measure.margin)
@@ -78,6 +82,14 @@ struct NoHelper: View {
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// For whoever has no Mac at hand, such as somebody who has the app from a store and wants to see first what it does.
+    private var demo: some View {
+        VStack(spacing: Measure.margin * 0.5) {
+            TriesDemo()
+            Text(Demo.beginSaid).font(.subheadline).foregroundColor(Look.dim).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var button: some View {

@@ -6,7 +6,13 @@ import SwiftUI
 extension UIWindow {
     /// Has the second of two clicks do nothing where the first has given the focus to something else. Which that is, is for `SecondTap` to
     /// say.
-    func heeds(_ controller: Controller) { addGestureRecognizer(Clicks(controller.secondTap)) }
+    ///
+    /// A window has one that listens for this. The demo has a controller of its own, and after it the remote's is heeded again: with the one
+    /// from before still there each click was told twice.
+    func heeds(_ controller: Controller) {
+        gestureRecognizers?.filter { $0 is Clicks }.forEach(removeGestureRecognizer)
+        addGestureRecognizer(Clicks(controller.secondTap))
+    }
 }
 
 extension SecondTap {

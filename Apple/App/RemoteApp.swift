@@ -3,10 +3,10 @@ import RemoteModel
 import SwiftUI
 
 /// The remote for iPhone, iPad and Apple TV. It holds the one controller, which every screen shows and none
-/// owns.
+/// owns. In the demo that is the demo's.
 @main
 struct RemoteApp: App {
-    @StateObject private var controller = Controller(.device(app: About.version, screen: Int(min(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))))
+    @StateObject private var stand = Stand()
     @StateObject private var options = Options()
     @UIApplicationDelegateAdaptor(Windows.self) private var windows
     @Environment(\.scenePhase) private var phase
@@ -18,20 +18,24 @@ struct RemoteApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environmentObject(controller)
+                .environmentObject(stand.shown)
+                .environmentObject(stand)
                 .environmentObject(options)
                 .preferredColorScheme(options.light ? .light : .dark)
                 .tint(Look.accent)
-                .onAppear { controller.showDevice(options.deviceWays) }
-                .onChange(of: options.deviceWays) { controller.showDevice($0) }
+                .onAppear { stand.shown.showDevice(options.deviceWays) }
+                .onChange(of: options.deviceWays) { stand.shown.showDevice($0) }
+                // Every page begins anew where the one gives way to the other. It is the last here, so that a page that goes away says so
+                // to the controller it began with: otherwise the demo counts a page less than it has, and asks for nothing to fill it.
+                .id(stand.demo != nil)
         }
         .onChange(of: phase) { phase in
             // The connection is held only while the app is looked at. A call that comes in, or the control center
             // drawn down, is no reason to let it go.
             switch phase {
-            case .active: controller.shown()
-            case .inactive: controller.arrives()
-            case .background: controller.hidden()
+            case .active: stand.shown.shown()
+            case .inactive: stand.shown.arrives()
+            case .background: stand.shown.hidden()
             default: break
             }
         }
