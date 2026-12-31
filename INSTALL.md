@@ -2,7 +2,7 @@
 
 **For the Mac that plays the music**
 
-RateCue Remote has two halves. This page is for the helper, the Mac's half: a small program beside Music that starts by itself and that a paired remote reaches over the home network. The other half is the app on an Android phone, and [its own page](Android/INSTALL.md) has that. `remotectl` on another Mac is a remote too.
+RateCue Remote has two halves. This page is for the helper, the Mac's half: a small program beside Music that starts by itself and that a paired remote reaches over the home network. The other half is the app on an Android phone or tablet, and [its own page](Android/INSTALL.md) has that. The one for iPhone, iPad and Apple TV [is not released](Apple/README.md). `remotectl` on another Mac is a remote too.
 
 ## The short way
 
@@ -220,7 +220,7 @@ helper forget <id>
 
 A removed remote's key stops working at once.
 
-**From RateCue's menu.** A RateCue that has a **RateCue Remote** row in its menu does all of this section without Terminal. The row shows whether the helper runs, the paired remotes and which are connected. **Pair a Remote…** opens the pairing in a window, with the QR code and what can be typed instead. **Remove a Remote** removes one, after asking. Up to RateCue 0.11.2 the two are called **Pair a Handset…** and **Remove Handset**. The helper can be stopped, started and restarted from the same place. The row is there when the helper's app is installed. It needs a helper built from this version or a later one: of an older helper RateCue shows only whether it runs, and can start and stop it.
+**From RateCue's menu.** RateCue 0.9.3 and later have a **RateCue Remote** row in the menu, which does all of this section without Terminal. The row shows whether the helper runs, the paired remotes and which are connected. **Pair a Remote…** opens the pairing in a window, with the QR code and what can be typed instead. **Remove a Remote** removes one, after asking. Up to RateCue 0.11.2 the two are called **Pair a Handset…** and **Remove Handset**. The helper can be stopped, started and restarted from the same place. The row is there when the helper's app is installed, and works with every released helper.
 
 ## A Mac without a display
 
