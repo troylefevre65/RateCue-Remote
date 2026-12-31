@@ -253,8 +253,68 @@ import Testing
         controller.transport(.play)
         #expect(controller.said == nil)
         remote.connect()
-        controller.transport(.play)
         remote.lose()
+        controller.transport(.play)
+        controller.favorite(true)
+        #expect(controller.said == nil)
+    }
+
+    /// A Mac that has just fallen asleep answers nothing, and the app finds that out seconds after the tap.
+    @Test func aTapThatIsLostWithTheConnectionIsSaidToBe() {
+        let taps: [(name: String, tap: () -> Void)] = [
+            ("play", { controller.transport(.play) }), ("next", { controller.transport(.next) }), ("position", { controller.seek(to: 30) }),
+            ("shuffle", { controller.shuffle(true) }), ("repeat", { controller.repeats(.all) }), ("volume", { controller.fullVolume() }),
+            ("star", { controller.favorite(true) })
+        ]
+        remote.connect()
+        for (name, tap) in taps {
+            tap()
+            #expect(controller.said == nil, "\(name)")
+            remote.lose()
+            #expect(controller.said == Says.tapLost, "\(name)")
+            remote.pass(500)
+            remote.greet(Playing())
+            remote.pass(20_000)
+            #expect(controller.said == nil, "\(name)")
+        }
+    }
+
+    /// It may have been taken, and a second skip would skip twice.
+    @Test func aTapThatIsLostIsNotSentAgain() {
+        remote.connect()
+        controller.transport(.play)
+        #expect(remote.asked("transport").count == 1)
+        remote.passOver()
+        remote.reconnect()
+        remote.pass(20_000)
+        #expect(remote.asked("transport").isEmpty)
+    }
+
+    @Test func aTapThatWasAnsweredIsNotLostWithTheConnection() {
+        remote.connect()
+        controller.transport(.play)
+        remote.answer("transport")
+        remote.lose()
+        #expect(controller.said == nil)
+    }
+
+    /// Then the app has let the connection go by itself, and there is no Mac that may be connected again.
+    @Test func whoeverLeavesIsNotToldOfALostTap() {
+        remote.connect()
+        controller.transport(.play)
+        controller.hidden()
+        #expect(controller.said == nil)
+        remote.connect()
+        controller.transport(.pause)
+        remote.line.hear(.text(#"{"type": "bye", "reason": "removed"}"#))
+        #expect(controller.link == .removed)
+        #expect(controller.said == nil, "The screen says that the Mac does not know this remote any more.")
+    }
+
+    @Test func whoeverTakesThePairingAwayIsNotToldOfALostTap() {
+        remote.connect()
+        controller.transport(.play)
+        controller.forget()
         #expect(controller.said == nil)
     }
 
