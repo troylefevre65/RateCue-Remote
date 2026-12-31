@@ -693,12 +693,17 @@ private struct Takers: View {
 
 /// How the connection stands, in a line: dim while there is one, and in the warning's color otherwise.
 struct LinkWords: View {
+    #if os(tvOS)
+    private static let bar = false
+    #else
+    private static let bar = true
+    #endif
     @EnvironmentObject private var controller: Controller
     @Environment(\.openURL) private var open
 
     var body: some View {
-        // With no helper the place under this line says so.
-        if controller.hasHelper {
+        // With no helper the place under this line says so, and in the demo the bar over it, but for a television, which has none.
+        if controller.hasHelper, !(controller.isDemo && Self.bar) {
             let words = Text(controller.linkSaid).foregroundColor(controller.link.isConnected ? Look.dim : Look.warning)
             if controller.linkRefused, let settings = URL(string: UIApplication.openSettingsURLString) {
                 Button { open(settings) } label: { words.wideOfTheFinger() }.lineStyle().accessibilityHint("Opens Settings.")

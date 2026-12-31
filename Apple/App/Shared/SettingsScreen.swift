@@ -50,19 +50,13 @@ struct SettingsScreen: View {
                 Fact("App's commit", About.commit)
                 Fact("Protocol", String(Wire.version))
             }
-            part("The connection") {
-                Text(controller.pairing == nil ? "This remote is not paired" : Says.link(controller.link, helper: controller.pairing?.helper)).foregroundColor(Look.text)
-                Button(controller.pairing == nil ? "Pair with the helper" : "Pair with another helper") { pairing = true }.foregroundColor(Look.accent)
-                if controller.pairing != nil {
-                    Button(role: .destructive) { forgets = true } label: { Text("Forget this helper").foregroundColor(Look.warning) }
-                        .alert("Forget this helper?", isPresented: $forgets) {
-                            WayBack()
-                            Button("Forget", role: .destructive) { controller.forget() }
-                        } message: {
-                            Text("This remote will no longer control \(controller.pairing?.helper ?? "the helper"). The Mac lists it until it is removed there: choose RateCue Remote in RateCue's menu, then \u{201C}Remove a Remote\u{201D}.")
-                        }
-                        .asksInSystemColors()
+            if controller.isDemo {
+                part(Demo.mark) {
+                    Text(Demo.about).foregroundColor(Look.text)
+                    LeavesDemo()
                 }
+            } else {
+                connection
             }
             #if os(tvOS)
             Section {
@@ -74,13 +68,15 @@ struct SettingsScreen: View {
             } footer: {
                 Text(Self.ofPresentation).foregroundColor(Look.dim)
             }
-            // The page with the lyrics asks for this once. Here it can be taken back, and given.
-            Section {
-                option("Lyrics from LRCLIB", options.lyricsFromLRCLIB ? "On" : "Off") { options.lyricsFromLRCLIB.toggle() }
-            } header: {
-                name("Lyrics")
-            } footer: {
-                Text(LyricsWatch.ofTheSwitch).foregroundColor(Look.dim)
+            // The page with the lyrics asks for this once. Here it can be taken back, and given. The demo asks nobody.
+            if !controller.isDemo {
+                Section {
+                    option("Lyrics from LRCLIB", options.lyricsFromLRCLIB ? "On" : "Off") { options.lyricsFromLRCLIB.toggle() }
+                } header: {
+                    name("Lyrics")
+                } footer: {
+                    Text(LyricsWatch.ofTheSwitch).foregroundColor(Look.dim)
+                }
             }
             #else
             part("Options") {
@@ -102,8 +98,8 @@ struct SettingsScreen: View {
                 }
             }
             // The page with the lyrics asks for this once. Here it can be taken back, and given. An iPad has that page, and an iPhone has
-            // neither it nor this.
-            if LyricsPage.isHere {
+            // neither it nor this. The demo asks nobody.
+            if LyricsPage.isHere, !controller.isDemo {
                 part("Lyrics") {
                     Toggle(isOn: $options.lyricsFromLRCLIB) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -114,18 +110,14 @@ struct SettingsScreen: View {
                 }
             }
             #endif
-            Section {
-                Way("When the device and the track do not match", $options.deviceDiffers)
-                Way("When RateCue means them not to match", $options.deviceOnPurpose)
-            } header: {
-                name("Notice on Now Playing")
-            } footer: {
-                Text(Self.ofTheNotice).foregroundColor(Look.dim)
+            // The demo has no helper to speak of, and neither a device nor RateCue.
+            if !controller.isDemo {
+                notices
+                part("The helper") { helper }
+                updates
             }
-            part("The helper") { helper }
-            updates
             part("Music") { music }
-            part("RateCue") { rateCue }
+            if !controller.isDemo { part("RateCue") { rateCue } }
             if let state = lines {
                 // That Music went on after a track that it did not play is nothing amiss.
                 let stands = state.standstill.flatMap { $0.over ? nil : $0.text }
@@ -176,6 +168,34 @@ struct SettingsScreen: View {
         #else
         Text(words)
         #endif
+    }
+
+    private var connection: some View {
+        part("The connection") {
+            Text(controller.pairing == nil ? "This remote is not paired" : Says.link(controller.link, helper: controller.pairing?.helper)).foregroundColor(Look.text)
+            Button(controller.pairing == nil ? "Pair with the helper" : "Pair with another helper") { pairing = true }.foregroundColor(Look.accent)
+            if controller.pairing != nil {
+                Button(role: .destructive) { forgets = true } label: { Text("Forget this helper").foregroundColor(Look.warning) }
+                    .alert("Forget this helper?", isPresented: $forgets) {
+                        WayBack()
+                        Button("Forget", role: .destructive) { controller.forget() }
+                    } message: {
+                        Text("This remote will no longer control \(controller.pairing?.helper ?? "the helper"). The Mac lists it until it is removed there: choose RateCue Remote in RateCue's menu, then \u{201C}Remove a Remote\u{201D}.")
+                    }
+                    .asksInSystemColors()
+            }
+        }
+    }
+
+    private var notices: some View {
+        Section {
+            Way("When the device and the track do not match", $options.deviceDiffers)
+            Way("When RateCue means them not to match", $options.deviceOnPurpose)
+        } header: {
+            name("Notice on Now Playing")
+        } footer: {
+            Text(Self.ofTheNotice).foregroundColor(Look.dim)
+        }
     }
 
     /// What there are lines for.

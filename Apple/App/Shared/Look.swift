@@ -20,7 +20,7 @@ final class Options: ObservableObject {
 }
 
 /// The colors of the app, the same as on Android. Green is a format RateCue confirms, and amber one it
-/// estimates.
+/// estimates. One of the demo is neither, and has the color of the names.
 enum Look {
     static let background = color(light: 0xF6F7F9, dark: 0x07090C)
     /// What the library is on in an iPad's window. The ground's color comes through it.
@@ -51,7 +51,7 @@ enum Look {
         UIColor(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 
-    static func format(_ format: RemoteState.Format) -> Color { format.confirmed ? confirmed : estimate }
+    static func format(_ format: RemoteState.Format) -> Color { format.isOfTheDemo ? text : format.confirmed ? confirmed : estimate }
 }
 
 extension View {
@@ -64,12 +64,10 @@ extension View {
 
 private struct ChosenLook: ViewModifier {
     @EnvironmentObject private var options: Options
-    #if os(iOS)
     @EnvironmentObject private var controller: Controller
-    #endif
 
     func body(content: Content) -> some View {
-        let page = content.preferredColorScheme(options.light ? .light : .dark)
+        let page = content.demoMarked().preferredColorScheme(options.light ? .light : .dark)
         #if os(iOS)
         page.background(Coming(controller: controller).frame(width: 0, height: 0))
         #else

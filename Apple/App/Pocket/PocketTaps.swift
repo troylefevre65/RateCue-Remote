@@ -8,7 +8,13 @@ import UIKit.UIGestureRecognizerSubclass
 extension UIWindow {
     /// Has the second of two taps do nothing where the first has put something else under the finger, and any tap where something else has come
     /// there by itself. Which that is, is for `SecondTap` to say.
-    func heeds(_ controller: Controller) { addGestureRecognizer(Taps(controller)) }
+    ///
+    /// A window has one that listens for this. The demo has a controller of its own, and after it the remote's is heeded again: with the one
+    /// from before still there each tap was told twice, so that it was its own second half and did nothing.
+    func heeds(_ controller: Controller) {
+        gestureRecognizers?.filter { $0 is Taps }.forEach(removeGestureRecognizer)
+        addGestureRecognizer(Taps(controller))
+    }
 }
 
 /// Sees every finger on the window, and has the second half of a tap for itself. That is a gesture of its own from the moment the finger

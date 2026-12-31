@@ -23,6 +23,8 @@ public struct Surroundings {
     public var screen: Int
     /// The time of day in milliseconds, for what is kept from one start of the app to the next.
     public var today: () -> Int
+    /// True for the demo, which has a helper within the app and none on a Mac.
+    public var isDemo = false
 
     public init(
         clock: any RunningClock, line: @escaping (@escaping () -> Endpoint?) -> any Line, finder: any HelperFinding, network: NetworkWatch = NetworkWatch(),
@@ -100,7 +102,9 @@ public final class Controller: ObservableObject, SessionListener {
     /// True while that is why there is no connection. Only the device's own Settings mends it.
     public var linkRefused: Bool { networkRefused && !link.isConnected && hasHelper }
     /// How the connection stands, in words for one line of the screen.
-    public var linkSaid: String { linkRefused ? Self.networkRefusedSaid : Says.link(link, helper: pairing?.helper) }
+    public var linkSaid: String { isDemo ? Demo.said : linkRefused ? Self.networkRefusedSaid : Says.link(link, helper: pairing?.helper) }
+    /// True while this is the demo, and no Mac.
+    public var isDemo: Bool { surroundings.isDemo }
     static let networkRefusedSaid = "This app may not use the local network. Allow it in Settings."
 
     private var running = false

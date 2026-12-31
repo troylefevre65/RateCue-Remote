@@ -29,14 +29,16 @@ public final class NetworkWatch {
     /// Whether the device has Wi-Fi, and whether it has a cable. Nil until the system has said.
     var onWifi: Bool?
     var onCable: Bool?
+    private let watches: Bool
 
-    public init() {}
+    /// One that does not watch says nothing, and asks the system for nothing.
+    public init(watches: Bool = true) { self.watches = watches }
 
     /// True where the device has neither, whatever else it has. No helper is reached then, and that is why.
     public var away: Bool { onWifi == false && onCable == false }
 
     public func start(back: @escaping () -> Void) {
-        guard monitors.isEmpty else { return }
+        guard watches, monitors.isEmpty else { return }
         watch(NWPathMonitor(requiredInterfaceType: .wifi)) { [weak self] in self?.onWifi = $0 }
         watch(NWPathMonitor(requiredInterfaceType: .wiredEthernet)) { [weak self] in self?.onCable = $0 }
         watch(NWPathMonitor()) { if $0 { back() } }

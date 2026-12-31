@@ -14,6 +14,7 @@ struct RootView: View {
     }
 
     @EnvironmentObject private var controller: Controller
+    @EnvironmentObject private var stand: Stand
     @State private var tab = Tab.playing
     @State private var link: OpenedLink?
     /// Another number has the Apple Music shelf begin from its first screen.
@@ -50,11 +51,16 @@ struct RootView: View {
         // The button does here what it does in every player, whichever tab is open. It asks for what is not so on show, as the mark
         // does.
         .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
-        .onOpenURL { link = OpenedLink(text: $0.absoluteString) }
+        .onOpenURL {
+            // It is for a Mac, and not for the demo.
+            if controller.isDemo { stand.leave(for: $0.absoluteString) } else { link = OpenedLink(text: $0.absoluteString) }
+        }
         .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text).inTheChosenLook() }
         .asksBeforeItGetsLouder()
         .saysWhatCame(controller)
         .goesOn($tab)
+        .demoMarked()
+        .onAppear { if let text = stand.takesLink() { link = OpenedLink(text: text) } }
         .presents(OnStage(reads: tab != .playing || opened, follows: lyrics))
         // A removed remote has only the way back to its pairing.
         .onChange(of: controller.hasHelper) {

@@ -28,12 +28,14 @@ private struct GoesOn<Front: Codable>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onAppear {
-                guard controller.hasHelper, let window, window == Windows.current,
+                // The demo begins anew each time, and leaves alone what a real helper's was left at.
+                guard !controller.isDemo, controller.hasHelper, let window, window == Windows.current,
                       let was = left.flatMap({ try? JSONDecoder().decode(Left.self, from: $0) }) else { return }
                 front = was.front
                 controller.goOn(with: was.library)
             }
             .onChange(of: phase) {
+                guard !controller.isDemo else { return }
                 left = try? JSONEncoder().encode(Left(front: front, library: controller.front))
                 window = $0 == .active ? nil : Windows.current
             }

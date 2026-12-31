@@ -8,6 +8,7 @@ import SwiftUI
 /// stays open when an iPad is turned, when its window is made smaller, and when a phone is opened out.
 struct RootView: View {
     @EnvironmentObject private var controller: Controller
+    @EnvironmentObject private var stand: Stand
     /// Now Playing is over the library, where only one of the two is seen.
     @State private var playing = true
     @State private var sheet: Sheet?
@@ -92,6 +93,8 @@ struct RootView: View {
         }
         // A pairing link has its turn at once. The words go first: one page comes over the window at a time.
         .onOpenURL {
+            // It is for a Mac, and not for the demo.
+            guard !controller.isDemo else { return stand.leave(for: $0.absoluteString) }
             let link = Sheet.link(UUID(), $0.absoluteString)
             if lyrics { (after, lyrics) = (link, false) } else { sheet = link }
         }
@@ -115,6 +118,8 @@ struct RootView: View {
         .asksBeforeItGetsLouder()
         .saysWhatCame(controller)
         .goesOn($playing)
+        .demoMarked(leaves: true)
+        .onAppear { if let link = stand.takesLink() { sheet = .link(UUID(), link) } }
     }
 
     /// Somebody may be reading in Settings, in the library, and where Now Playing has something open. Over Settings what plays may come
