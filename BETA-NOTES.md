@@ -32,7 +32,7 @@ These are the versions that are planned. The app's Settings shows its own versio
 | --- | --- | --- |
 | RateCue | The Mac | [0.11.6](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) |
 | RateCue Remote Helper | The Mac | [0.4.1](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.1-53d4571), which [its guide](INSTALL.md#the-short-way) gets by itself |
-| RateCue Remote, the app | The phone or tablet | [0.4.4 (build 21)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.4-53d4571) |
+| RateCue Remote, the app | The phone or tablet | [0.4.5 (build 22)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.5-c3d0e65) |
 
 ## Setting it up
 
@@ -75,6 +75,7 @@ Two more things are set up once for each Mac, and both can wait:
 - **Change Up Next.** You can look at the list, and put a song next.
 - **Play an album of your own library through.** Its tracks play one at a time. An album of Apple Music plays through, and so does a playlist.
 - **Show lyrics on a phone.** They are on a tablet, and on a phone that folds once it is opened out. Not every song has any, and some have the words without their times. No line is marked then as it is sung.
+- **Keep everything open as a phone that folds is opened out.** Up Next, the star, the words about the format and the ways to play a song close then, and a tap brings each back. I have seen this on an emulated phone alone.
 - **Choose an AirPlay speaker,** or say in a search which format a song has.
 
 Two things may look like faults and are none. Play Next brings Music to the front on the Mac for a second or two. And Music can take a minute or more to start, and answers nobody until it has.
