@@ -99,7 +99,7 @@ For this one file the rule that a new one begins the week anew is set aside, by 
 
 **The files that were listened to are the beta.** Nothing is built anew for it.
 
-**A blocker is a fault that does one of these.** One that is mended begins the week anew. It holds up the beta and not the lock. Every other fault is named in the beta's notes and can wait. A case that is known from a test environment alone, and may never come about outside one, is not meant either. The owner decided on Dec 29, 2026 that such a case is mended where a reasonable effort does it and recorded as a test failure where not, and that the project does not wait for it. RateCue's eight known failures are such cases.
+**A blocker is a fault that does one of these.** One that is mended begins the week anew. It holds up the beta and not the lock. Of the others, and of what is done with a blocker, [the scale below](#how-likely-and-how-serious) says what comes when. A case that is known from a test environment alone, and may never come about outside one, is not meant either. The owner decided on Dec 29, 2026 that such a case is mended where a reasonable effort does it and recorded as a test failure where not, and that the project does not wait for it. RateCue's eight known failures are such cases.
 
 - It stops the music, keeps it from starting, or makes it louder without asking.
 - It does something late, twice, or to another track than the one that was tapped, or it changes the library without being asked. An album whose link fails twice, where the remote says at once that another album plays and names it, is not meant: the owner accepted that on Dec 29, 2026, as [the specification](SPECIFICATION.md#4-playing-a-search-result) has it. Every other choice that fails stays a blocker.
@@ -108,6 +108,30 @@ For this one file the rule that a new one begins the week anew is set aside, by 
 - It sends something from the Mac that the listener was not told of, or had not said yes to.
 - It loses a pairing, or lets somebody in who is not paired.
 - It closes an app, or keeps one from being installed, updated or connected again where that is supported.
+
+### How likely, and how serious
+
+**The owner asked for this scale on Dec 31, 2026,** as [the Hi-Fi Mac passed it on](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265154303), and [agreed with it](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8265180359) the same afternoon. "Serious" is what stands in the list of blockers above.
+
+**How likely is it that a listener meets it?**
+
+| | |
+| --- | --- |
+| **Likely** | Ordinary use brings it about, on a Mac or a remote set up in a common way |
+| **Possible** | Ordinary use, and one thing more that has to come together with it |
+| **Rare** | Several unusual things at once, or known from reading the code alone |
+| **Test only** | Known from a test environment alone |
+
+**What is done about it?**
+
+| | Serious | Not serious |
+| --- | --- | --- |
+| **Likely** | **Mended before the beta.** A step in the setup does not lower it | Mended if it is small, or else named in the notes |
+| **Possible** | **Mended before the beta,** unless the owner accepts it | Named in the notes, mended after |
+| **Rare** | Named in the notes, mended after. It goes along if a new file is made anyway | Mended after |
+| **Test only** | Recorded as a test failure, as the owner decided on Dec 29 | The same |
+
+**The first fault it was held against is the silent Play:** music that a remote starts on a Mac that slept is not heard ([pull request 275](https://github.com/troylefevre65/RateCue-Remote/pull/275)). It keeps the music from starting, and a Mac that is left to sleep is a common one. So it is mended before the beta, and the helper of the beta is a new one. The dates under [When](#when) are from before that, and are set anew once the four sessions have agreed on how it is tried.
 
 **The owner says** when the beta goes out, to whom and by which way, and gives the word for each release, upload and installation, as until now.
 
@@ -144,8 +168,8 @@ Each session fills in its own line when the piece is made: the version and the b
 
 - **Each app was connected soon after the Mac had woken with its screen off:** the Apple app within 5 s in two of the tries, and App 0.4.4 for Android after 31 s in another. After a second sleep that cut its connection, [the Apple app was connected again by itself](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8261475383). Whether opening an app wakes a Mac is not known: the network woke this one again and again with no app connected.
 - **Music that was started then was silent,** though the remotes said that it played. [Nothing on the remote ended that](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8262934403) in 1 minute 42 seconds. It did end within about a second of somebody opening the Mac's screen from another device.
-- **No session calls it a blocker,** as long as the Mac is kept from sleeping. That is a step of [the setup](INSTALL.md#a-mac-without-a-display) now, and stands in [the notes](BETA-NOTES.md).
-- **For the helper after the beta's** there is a way that worked [in one try](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8263027822): macOS is told that a user is active, and wakes fully. The helper is to do so when a remote starts music, and not for one that is merely open.
+- **It is mended before the beta,** by the owner's word of that afternoon and by [the scale](#how-likely-and-how-serious). No session had called it a blocker, as long as the Mac is kept from sleeping. That is a step of [the setup](INSTALL.md#a-mac-without-a-display), and stands in [the notes](BETA-NOTES.md).
+- **For the mend** there is a way that worked [in one try](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8263027822): macOS is told that a user is active, and wakes fully. The helper in `main` does so when a remote starts music, and not for one that is merely open. It has not met the real Music yet.
 
 ## Who has agreed
 
