@@ -49,7 +49,8 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **In RateCue, from the first word from outside on 0.11.6,** Dec 31, 2026, in this order:
   1. MIDI Setup Switcher says so when the chosen device is neither USB nor Thunderbolt. It changes the rate of no other device, and is silent about that today.
   2. Its choices, Switch Ahead among them, stand in the menu dimmed while it is off. Today they come into the menu only once it is on.
-  3. The name of the active output in the menu bar, for whoever wants it there.
+  3. The name of the active output in the menu bar itself, beside the format, for whoever wants it there. The menu has it already, in the line "Active Output".
+- **In both apps:** the name of the active output too. The owner asked for it on Dec 31, 2026. The apps are given the format of the device today, and not its name. It takes the name from RateCue, a new field from the helper, and a place in each app. It shows where the music plays, and chooses nothing: that is "AirPlay outputs" above. A name can be a person's, as with headphones, so it goes to a paired app alone, and into no report and no log.
 
 The beta's notes say what of this a listener would run into: the store of the United States, Apple silicon, Music in English for Play Next, and RateCue's eight cases.
 
