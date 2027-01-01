@@ -24,7 +24,7 @@ public enum MacAwake {
         lock.lock()
         defer { lock.unlock() }
         return IOPMAssertionDeclareUserActivity(
-            "RateCue Remote: a remote starts music" as CFString, kIOPMUserActiveLocal, &assertion
+            "RateCue Remote: a remote uses Music" as CFString, kIOPMUserActiveLocal, &assertion
         ) == kIOReturnSuccess
     }
 }

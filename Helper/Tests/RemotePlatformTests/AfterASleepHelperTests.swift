@@ -65,6 +65,36 @@ import Testing
         #expect(mac.sentBefore == [[]])
     }
 
+    /// Music's window brings no track up while the Mac's screen is asleep, whether or not the Mac has slept.
+    @Test func aTrackPutNextHasTheScreenTurnedOnFirst() throws {
+        let mac = Mac()
+        let rig = try Self.rig(mac)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let item: [String: Any] = ["source": "library", "libraryId": "D1713CFD2CF13A31"]
+        #expect(try client.request(["type": "playNext", "item": item])["ok"] as? Bool == true)
+        #expect(mac.sentBefore == [[]], "Once, and before Music is sent anything.")
+        #expect(!rig.sent.isEmpty)
+        #expect(try client.request(["type": "playNext", "item": item])["ok"] as? Bool == true)
+        #expect(mac.timesTold == 2, "The screen may have gone off again.")
+        rig.serverQueue.sync {}
+        #expect(mac.logged.isEmpty)
+    }
+
+    /// The track is tried all the same: the screen may be on.
+    @Test func aTrackIsPutNextAlsoWhereMacOSDoesNotTakeTheWord() throws {
+        let mac = Mac()
+        mac.takesIt = false
+        let rig = try Self.rig(mac)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        #expect(try client.request(["type": "playNext", "item": ["source": "library", "libraryId": "D1713CFD2CF13A31"]])["ok"] as? Bool == true)
+        #expect(mac.timesTold == 1)
+        #expect(!rig.sent.isEmpty)
+    }
+
     /// The word turns the Mac's screen on, so it is kept for when it is needed.
     @Test func nothingElseTellsIt() throws {
         let mac = Mac()
