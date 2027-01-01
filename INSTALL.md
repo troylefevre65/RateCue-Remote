@@ -233,7 +233,7 @@ A removed remote's key stops working at once.
 | 1 minute 46 seconds | Music, opened at the login, gave its first answer. Until then the remotes said that it was starting |
 | 2 to 3 minutes | A remote began a station, and put a song next, which played when its turn came |
 
-Play Next goes by [Music's window](#musics-window-for-play-next). So far I have seen it work only while the Mac's screen was open on another device, and not with nobody looking at it.
+Play Next goes by [Music's window](#musics-window-for-play-next). On Jan 1, 2027 it worked with nobody looking at the Mac's screen. With helper 0.4.2 it failed each time the display was asleep: Music does not bring the track up in its window then. The mend, which turns the display on first, is in the source and comes with the next helper. I have not tried it on a Mac that asks for a password once its display has slept.
 
 **Setting it up takes the Mac's screen,** since macOS and Music ask their questions there. Connect a display for that time, or open the screen on another Mac with [Screen Sharing](https://support.apple.com/guide/mac-help/mh11848/mac).
 
