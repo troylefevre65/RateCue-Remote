@@ -46,6 +46,10 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **In a pairing:** apps and `remotectl` that take twelve digits and no longer six. The set's helper shows twelve, and the pages say to type them all.
 - **In a store:** a version for Google Play. The app for iPhone, iPad and Apple TV goes to the App Store after the beta: [what that takes](#after-the-beta-the-app-for-iphone-ipad-and-apple-tv) is below.
 - **In RateCue:** the mends for eight cases that are known from trials with a made-up DAC alone. In them the DAC is left at another track's format, is set once more than it had to be, or a format that is right is not shown as confirmed. [Its guide](https://github.com/troylefevre65/RateCue/blob/main/DEVELOPER-ENGINEER.md#a-made-up-device) has them under "Known failures".
+- **In RateCue, from the first word from outside on 0.11.6,** Dec 31, 2026, in this order:
+  1. MIDI Setup Switcher says so when the chosen device is neither USB nor Thunderbolt. It changes the rate of no other device, and is silent about that today.
+  2. Its choices, Switch Ahead among them, stand in the menu dimmed while it is off. Today they come into the menu only once it is on.
+  3. The name of the active output in the menu bar, for whoever wants it there.
 
 The beta's notes say what of this a listener would run into: the store of the United States, Apple silicon, Music in English for Play Next, and RateCue's eight cases.
 
