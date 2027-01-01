@@ -40,8 +40,8 @@ On a MacBook, look under [**Battery**](https://support.apple.com/guide/mac-help/
 | **Focus → Do Not Disturb** | On, with no end if macOS offers that | No notifications. Allow no people and no apps in it. Apple's guide shows only times that end: a [schedule](https://support.apple.com/guide/mac-help/mchl613dc43f/mac) for every day is the other way. |
 | **Sound → Play sound effects through** | The Mac's own speakers, not the DAC | Do Not Disturb does not stop every alert sound. RateCue's **Keep Alerts Off the Output Device** does this for you, and is on from the start. |
 | **Sound → Play sound on startup** and **Play user interface sound effects** | Off | The Mac has nothing to say. |
-| **General → AirDrop & Handoff → AirPlay Receiver** | Off | So that nobody else's phone plays into your hi-fi. |
-| **Siri** | Off | Nobody talks to this Mac. |
+| [**General → AirDrop & Continuity → AirPlay Receiver**](https://support.apple.com/guide/mac-help/stream-video-and-audio-with-airplay-mchld7e543a0/mac) | Off | So that nobody else's phone plays into your hi-fi. While such sound plays, Music is not alone on the DAC, and by its rule RateCue does not switch. It is also one service less on the network. If you want the hi-fi as an AirPlay speaker too, leave it on and require a password. |
+| **Siri** | Off | It matters on a Mac with a microphone. There the music or the room can wake it, and its answer comes through the hi-fi. |
 
 ### It restarts only when you say so
 
