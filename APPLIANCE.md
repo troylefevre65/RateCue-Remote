@@ -56,7 +56,7 @@ On a MacBook, **Energy** is called **Battery**, and some of these are under **Op
 
 | Setting | Set it to | Why |
 | --- | --- | --- |
-| **General → Sharing → Screen Sharing** | On, for your own account only | It is how you see the Mac's screen with no display. Use a strong password. You need it later too: pairing another phone takes the code from the Mac's screen. |
+| **General → Sharing → Screen Sharing** | On, for your own account only | It is how you see the Mac's screen with no display. The account's long password guards it. You need Screen Sharing later too: pairing another phone takes the code from the Mac's screen. |
 | **Network → Firewall** | On | The helper works with it. macOS asks once whether the helper may accept connections. |
 | The network | A cable, if you can | One thing less to fail. A reserved address in your router makes the Mac easier to find for Screen Sharing. |
 
@@ -92,7 +92,7 @@ Choose the DAC as the Mac's output under **Sound** as well, and leave it switche
 ## The account
 
 - **Make one for the music alone,** and sign in to Music there, in Music itself. Then look at the top of **System Settings**: if the Mac has signed in to iCloud as well, turn off everything there that music does not need. Whether macOS keeps the two apart I have not tried, and Apple's pages do not say. Leave mail, messages, photos, files and saved passwords out of it. That is what makes the trade at the top of this page a fair one.
-- **Do not log in to the Mac with an Apple Account password.** macOS [does not log in by itself](https://support.apple.com/en-us/102316) to such an account. Give it a password of its own.
+- **Do not log in to the Mac with an Apple Account password.** macOS [does not log in by itself](https://support.apple.com/en-us/102316) to such an account. Give it a password of its own, and a long one: 20 characters or more. You seldom type it, since the Mac logs in by itself. It guards the Mac against others on your network, through Screen Sharing. It does not guard it against somebody who stands at it.
 - **Make it a standard account,** and keep an administrator's beside it that does not log in by itself. RateCue then needs [its log helper](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md#the-log-helper-for-an-account-that-is-not-an-administrator), and macOS asks for an administrator now and then while you set things up.
 
 ## In which order
