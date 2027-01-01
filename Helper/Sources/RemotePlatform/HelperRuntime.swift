@@ -130,7 +130,8 @@ public final class HelperRuntime: RemoteBackend {
         /// When the Mac last woke from sleep, 0 for never.
         public var lastWake: () -> Double = { 0 }
         /// Tells macOS that a user is active, so that a Mac that the network woke wakes fully: `AfterASleep` has
-        /// why. False when macOS did not take it. Nil for a helper with no way to it, which does without.
+        /// why. It also turns the screen on, which a track that is put next needs.
+        /// False when macOS did not take it. Nil for a helper with no way to it, which does without.
         public var saySomebodyIsThere: (() -> Bool)?
         /// A service outside the Mac that has the words of tracks. Nil for a helper with no way to one,
         /// which says so when asked. `LyricsLookup` has when it is asked, and it is told of no track before
@@ -726,6 +727,7 @@ public final class HelperRuntime: RemoteBackend {
                 self.onMusic(id, reply, command: "play next", asked: asked) {
                     self.setPuttingNext(true)
                     defer { self.setPuttingNext(false) }
+                    self.haveTheScreenOn()
                     try self.service.playNext(reference, album: album, country: self.parts.country)
                     return [:]
                 }
@@ -1641,6 +1643,16 @@ public final class HelperRuntime: RemoteBackend {
         log(say()
             ? "The Mac has slept since music was last heard. A remote starts music, so macOS was told that a user is active."
             : "The Mac has slept since music was last heard, and macOS did not take the word that a user is active. The music may be silent.")
+    }
+
+    /// A remote puts a track next, which goes by Music's window. With the Mac's screen asleep Music does not bring
+    /// the track up there, so macOS is told that a user is active, which turns the screen on. Seen on a Mac mini
+    /// with macOS 27.3.1 on Jan 1, 2027: no track came up with the screen asleep, and each did once it was woken.
+    /// It is said each time: with the screen on it changes nothing but when the screen goes off again.
+    /// On the Music queue, before Music is told.
+    private func haveTheScreenOn() {
+        guard let say = parts.saySomebodyIsThere, !say() else { return }
+        log("macOS did not take the word that a user is active. With the Mac's screen asleep a track cannot be put next.")
     }
 
     /// What Music's own Remote service is asked in the middle of a play sequence, on the queue that
