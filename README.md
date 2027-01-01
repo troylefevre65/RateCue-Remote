@@ -57,6 +57,7 @@ RateCue-Remote/
   PROTOCOL.md          the contract between the helper and a remote
   PLAN.md              what is known, the milestones, the tests, the risks, the open decisions
   INSTALL.md           installing the helper on the Mac that plays the music
+  APPLIANCE.md         the settings for a Mac that does nothing but play Apple Music
   BETA-NOTES.md        for whoever tries the first beta: what to know before it, and how to report
   REPEAT-THE-RESULTS.md  for whoever wants to see the same: what is real, and what to repeat
   BETA.md              when features are locked before the first beta, and what makes a set the beta
@@ -104,6 +105,7 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 - [Protocol](PROTOCOL.md): how a remote finds, pairs with and talks to the helper.
 - [Plan](PLAN.md): the evidence so far, the milestones with what ends each, the test plan, the risks, and the decisions still open.
 - [Installation](INSTALL.md): putting the helper on the Mac that plays the music, and pairing a remote with it.
+- [A Mac as a streaming appliance](APPLIANCE.md): the settings I recommend for a Mac that does nothing but play Apple Music, and what they cost in security.
 - [The notes for the first beta](BETA-NOTES.md): what to know before you try it.
 - [Repeat my results](REPEAT-THE-RESULTS.md): what in my films and pictures is real, and how to see the same with your own Mac.
 - [The first beta](BETA.md): when features are locked before it, what waits until after it, and what makes a set of releases the beta.
