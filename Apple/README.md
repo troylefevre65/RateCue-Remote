@@ -10,7 +10,7 @@ The remote itself, on Apple's own devices. It is to do what [the Android app](..
 
 ## How it looks
 
-**Every song, artist and cover in these pictures is made up,** and so are the numbers and the Mac's name. They were taken on Dec 28, 2026 in Xcode's simulators, with the app as it is in build 1097. The helper behind them is the one in `main`, with a Music that does not exist and plays nothing. The frames round the screens are drawn.
+**Every song, artist and cover in these pictures is made up,** and so are the numbers and the Mac's name. They were taken on Dec 28, 2026 in Xcode's simulators, with the app as it is in build 1097. On Dec 31 they were taken again with version 0.4.3, and every screen looked the same. The helper behind them is the one in `main`, with a Music that does not exist and plays nothing. The frames round the screens are drawn.
 
 The music is that of [the pictures of the app for Android](../Android/pictures/README.md), so that both apps show the same records. [The front page](../README.md) has both of them at the same second of the same track.
 
