@@ -81,6 +81,6 @@ For a phone or a tablet on a stand, open Settings with the mark at the top right
 
 A song that is dimmed says under its title what is the matter with it.
 
-For anything else, [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new/choose). Everybody can read it, so leave out your name, your addresses and what is in your library.
+For anything else, [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new/choose). Everybody can read it, so leave out your name, your addresses and what is in your library. Without an account at GitHub, or with something that is not for everybody, [the notes say where to write](../BETA-NOTES.md#when-something-is-wrong).
 
 [The app's own page](README.md) has all of this in detail, and why it is as it is.
