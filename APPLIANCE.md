@@ -14,7 +14,7 @@ Do these at the Mac, with a display or over Screen Sharing. All but the last two
 
 | Setting | Set it to | Why |
 | --- | --- | --- |
-| **Privacy & Security → FileVault** | Off | With FileVault on, [macOS does not log in by itself](https://support.apple.com/en-us/102316). |
+| **Privacy & Security → FileVault** | Off, **before the next one** | You cannot have both. While FileVault is on, macOS wants a login by hand, and [the setting for automatic login is dimmed](https://support.apple.com/en-us/102316). |
 | **Users & Groups → Automatically log in as** | The account that plays the music | Music, RateCue and the helper run in that account. Until it is logged in, no remote reaches the Mac. |
 | **Energy → Start up automatically after a power failure** | On | The Mac comes back after a power cut. Some Macs have **Start up when power is connected** instead: choose [**After power failure**](https://support.apple.com/guide/mac-help/mchlp1168/mac). |
 | **General → Login Items & Extensions → Open at Login** | Add Music | Music can take a minute or more to start, so let it do that before you pick up the remote. |
