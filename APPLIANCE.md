@@ -40,8 +40,6 @@ On a MacBook, look under [**Battery**](https://support.apple.com/guide/mac-help/
 | **Focus → Do Not Disturb** | On, with no end if macOS offers that | No notifications. Allow no people and no apps in it. Apple's guide shows only times that end: a [schedule](https://support.apple.com/guide/mac-help/mchl613dc43f/mac) for every day is the other way. |
 | **Sound → Play sound effects through** | The Mac's own speakers, not the DAC | Do Not Disturb does not stop every alert sound. RateCue's **Keep Alerts Off the Output Device** does this for you, and is on from the start. |
 | **Sound → Play sound on startup** and **Play user interface sound effects** | Off | The Mac has nothing to say. |
-| [**General → AirDrop & Continuity → AirPlay Receiver**](https://support.apple.com/guide/mac-help/stream-video-and-audio-with-airplay-mchld7e543a0/mac) | Off | So that nobody else's phone plays into your hi-fi. While such sound plays, Music is not alone on the DAC, and by its rule RateCue does not switch. It is also one service less on the network. If you want the hi-fi as an AirPlay speaker too, leave it on and require a password. |
-| **Siri** | Off | It matters on a Mac with a microphone. There the music or the room can wake it, and its answer comes through the hi-fi. |
 
 ### It restarts only when you say so
 
@@ -90,6 +88,15 @@ In [RateCue](https://github.com/troylefevre65/RateCue#get-the-preview)'s menu:
 | **MIDI Setup Switcher (Beta)** | On, once you have tried it at the Mac | It sets the DAC to each track's sample rate and bit depth. It is off until you turn it on, works with a DAC on USB or Thunderbolt, and has been tried with one DAC. Play a few albums of different formats while you still see the menu. |
 
 Choose the DAC as the Mac's output under **Sound** as well, and leave it switched on. If a DAC disappears, macOS plays through something else.
+
+## Two that are yours to choose
+
+| | What it gives | What it costs |
+| --- | --- | --- |
+| [**General → AirDrop & Continuity → AirPlay Receiver**](https://support.apple.com/guide/mac-help/stream-video-and-audio-with-airplay-mchld7e543a0/mac) | The hi-fi is a speaker for your phone too | It is one more service on the network, and somebody else's phone can play into the hi-fi. So require a password |
+| [**Siri**](https://support.apple.com/guide/mac-help/turn-on-and-activate-siri-mchlb66b4ad6/mac), on a Mac with a microphone | You ask for music by voice | A microphone listens in the room, and Siri's answer comes through the hi-fi |
+
+**Want neither? Turn both off.** While their sound plays, Music is not alone on the DAC, and by its rule RateCue does not switch then. It should go on with the next track. I have tried neither of them on such a Mac, nor how much of them works with iCloud off.
 
 ## The account
 
