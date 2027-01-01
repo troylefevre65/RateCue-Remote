@@ -2,7 +2,7 @@
 
 **For whoever wants a Mac that does one thing:** it stands by the hi-fi with no display, plays Apple Music to a DAC, and is controlled from a phone or a tablet. This page has the settings I recommend for that Mac. It should start by itself, stay awake, keep quiet, and need nobody at it.
 
-> **These settings trade security for convenience.** The Mac logs in by itself, and its disk opens without your password. Whoever can touch it, or carries it away, has what is in its account. Use them only for a Mac that has **no other job**, and keep nothing private on it. On a Mac that you also work with, leave FileVault on and log in by hand: [the helper's guide](INSTALL.md#a-mac-without-a-display) has that way.
+> **These settings trade security for convenience.** The Mac logs in by itself, and its disk opens without your password. Whoever can touch it, or carries it away, has what is in its account. Use them only for a Mac that has **no other job**, and keep nothing private on it. **Your Apple Account is the most private thing that can be there:** sign in to Music, and keep iCloud off this Mac. On a Mac that you also work with, leave FileVault on and log in by hand: [the helper's guide](INSTALL.md#a-mac-without-a-display) has that way.
 
 This is my recommendation and no test report. I have tried RateCue and the remote on one Mac with one DAC, with macOS 27.3 and 27.3.1, and the names of the settings are from there. Another macOS may name them differently. Where I have seen something work, the page says so with a date. The rest is Apple's description of a setting, or my reason for it.
 
@@ -26,7 +26,6 @@ Do these at the Mac, with a display or over Screen Sharing. All but the last two
 | --- | --- | --- |
 | **Energy → Prevent automatic sleeping when the display is off** | On | This one matters most. Music keeps the Mac awake only while it plays, and a Mac that sleeps may not answer the remote. |
 | **Energy → Wake for network access** | On | A second line of defence, should it sleep all the same. |
-| **Energy → Low Power Mode** | Never, or off | It saves power by holding the Mac back. I have not compared the two. |
 | **Lock Screen → Start Screen Saver when inactive** | Never | Nobody is there to see it. |
 | **Lock Screen → Turn display off when inactive** | Any time you like | The display may sleep. The Mac may not. |
 | **Lock Screen → Require password after screen saver begins or display is turned off** | Never | So that no locked screen is in the way of Play Next, which goes by Music's window. I have not tried it with a locked screen. |
@@ -49,7 +48,7 @@ On a MacBook, **Energy** is called **Battery**, and some of these are under **Op
 | Setting | Set it to | Why |
 | --- | --- | --- |
 | **General → Software Update → Automatic updates**, the ⓘ: **Install macOS updates** | Off | An update restarts the Mac, perhaps in the middle of an album. RateCue also reads Music's log, and a new macOS can change what is in it. |
-| In the same place: downloading updates, and the security updates | On | They close holes. One of them may still ask for a restart. |
+| In the same place: **Download new updates when available**, and [**Install Security Responses and system files**](https://support.apple.com/guide/mac-help/mchla7037245/mac) | On | They close holes. One of them may still ask for a restart. |
 
 **Then install macOS updates yourself,** soon after they come out. A Mac that logs in by itself should not also be out of date.
 
@@ -57,7 +56,7 @@ On a MacBook, **Energy** is called **Battery**, and some of these are under **Op
 
 | Setting | Set it to | Why |
 | --- | --- | --- |
-| **General → Sharing → Screen Sharing** | On, for your own account only | It is how you see the Mac's screen with no display. Use a strong password. |
+| **General → Sharing → Screen Sharing** | On, for your own account only | It is how you see the Mac's screen with no display. Use a strong password. You need it later too: pairing another phone takes the code from the Mac's screen. |
 | **Network → Firewall** | On | The helper works with it. macOS asks once whether the helper may accept connections. |
 | The network | A cable, if you can | One thing less to fail. A reserved address in your router makes the Mac easier to find for Screen Sharing. |
 
@@ -86,20 +85,20 @@ In [RateCue](https://github.com/troylefevre65/RateCue#get-the-preview)'s menu:
 | **Monitor Apple Music** | On | RateCue then shows each track's format, and so does the remote. |
 | **Launch at Login** | On | It is back after a restart. |
 | **Select Output Device** | Your DAC | |
-| **MIDI Setup Switcher (Beta)** | On | It sets the DAC to each track's sample rate and bit depth. It works with a DAC on USB or Thunderbolt. |
+| **MIDI Setup Switcher (Beta)** | On, once you have tried it at the Mac | It sets the DAC to each track's sample rate and bit depth. It is off until you turn it on, works with a DAC on USB or Thunderbolt, and has been tried with one DAC. Play a few albums of different formats while you still see the menu. |
 
 Choose the DAC as the Mac's output under **Sound** as well, and leave it switched on. If a DAC disappears, macOS plays through something else.
 
 ## The account
 
-- **Make one for the music alone,** and sign in to Music there. Leave mail, messages, photos, files and saved passwords out of it. That is what makes the trade at the top of this page a fair one.
+- **Make one for the music alone,** and sign in to Music there, in Music itself. Then look at the top of **System Settings**: if the Mac has signed in to iCloud as well, turn off everything there that music does not need. Whether macOS keeps the two apart I have not tried, and Apple's pages do not say. Leave mail, messages, photos, files and saved passwords out of it. That is what makes the trade at the top of this page a fair one.
 - **Do not log in to the Mac with an Apple Account password.** macOS [does not log in by itself](https://support.apple.com/en-us/102316) to such an account. Give it a password of its own.
-- **An administrator or not?** A standard account is the safer choice for a Mac that logs in by itself. RateCue then needs [its log helper](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md#the-log-helper-for-an-account-that-is-not-an-administrator), and macOS asks for an administrator now and then while you set things up.
+- **Make it a standard account,** and keep an administrator's beside it that does not log in by itself. RateCue then needs [its log helper](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md#the-log-helper-for-an-account-that-is-not-an-administrator), and macOS asks for an administrator now and then while you set things up.
 
 ## In which order
 
 1. The account and **System Settings**, as above.
-2. Music: sign in, set **Playback**, and play something.
+2. **Turn your amplifier down.** Then Music: sign in, set **Playback** and the volume, and play something.
 3. RateCue, and its four settings.
 4. [The helper](INSTALL.md#the-short-way), at the Mac's screen, since macOS asks its questions there. Give it [the permission for Play Next](INSTALL.md#musics-window-for-play-next) too.
 5. [The app](Android/INSTALL.md) on your phone or tablet, and pair it.
@@ -110,7 +109,7 @@ Choose the DAC as the Mac's output under **Sound** as well, and leave it switche
 2. **Wait three minutes,** then open the app and play something. On Dec 30, 2026, with no display connected, my remotes were back after 74 seconds, and Music answered after 1 minute 46.
 3. **Look at the format** in the app or on the DAC. It should be the track's.
 4. **Leave it alone for an hour** with nothing playing, then press play. This shows whether the Mac stays awake.
-5. **Put a song next** with Screen Sharing closed. I have seen Play Next work only while the Mac's screen was open on another device, so this is the step most likely to fail.
+5. **Put a song next** with Screen Sharing closed. I have seen Play Next work only while the Mac's screen was open on another device, so this is the step most likely to fail. If it does, go through [the permission for Play Next](INSTALL.md#musics-window-for-play-next) once more. Everything else works without it.
 
 To try the power cut, shut nothing down by pulling the plug: a disk can lose what it was writing. Check the setting instead. If the power fails often where you live, a small UPS is the better answer.
 
