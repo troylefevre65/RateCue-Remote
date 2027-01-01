@@ -128,7 +128,7 @@ public final class HelperRuntime: RemoteBackend {
         /// After it macOS is asked anew when a remote asks again.
         public var musicComesWithin = 20.0
         /// How long a station's track is played before the remotes are told its level: `StationWatch` has why.
-        public var levelSettlesAfter = 2.0
+        public var levelSettlesAfter = 3.0
         /// When the Mac last woke from sleep, 0 for never.
         public var lastWake: () -> Double = { 0 }
         /// Tells macOS that a user is active, so that a Mac that the network woke wakes fully: `AfterASleep` has

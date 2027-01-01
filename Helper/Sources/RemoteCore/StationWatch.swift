@@ -19,10 +19,10 @@ public struct StationWatch: Sendable {
 
     /// How long a station's track is played, in seconds, before the level that RateCue gives is taken for its own.
     ///
-    /// For 0.3 seconds after a track of a station began, RateCue gave 100%, which may have been the track before's,
-    /// then none, then 124%: seen at the Hi-Fi Mac on Dec 31, 2026. And a station's track can begin at full level and
-    /// be turned down some way in, 1.4 seconds at the most the three times that was seen. A remote that is told of 100
-    /// has a song put next without asking, and the music can get louder at once. The 2 seconds are a margin.
+    /// RateCue can give 100% as a track of a station begins, and a lower level only after that. By StreamWatch's record
+    /// at the Hi-Fi Mac, from Dec 27, 2026 to Jan 1, 2027, it did so for 6 of 786 tracks that had a level, and the right
+    /// one came after 2.3 seconds at the latest. A remote that is told of 100 has a song put next without asking, and the
+    /// music can get louder at once. The 3 seconds are that with a margin.
     private let levelSettlesAfter: Double
 
     private var isOn = false
@@ -33,7 +33,7 @@ public struct StationWatch: Sendable {
     private var hasBegun = false
     private var nothingSince: Double?
 
-    public init(levelSettlesAfter: Double = 2) { self.levelSettlesAfter = levelSettlesAfter }
+    public init(levelSettlesAfter: Double = 3) { self.levelSettlesAfter = levelSettlesAfter }
 
     /// A remote's choice goes to Music. `PlayStage.starting` is that moment: right before a station's link, and
     /// beside the stop that comes before anything else. A choice that ends earlier, as one of an empty playlist

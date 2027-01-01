@@ -120,8 +120,8 @@ import Testing
         #expect(!found(plays(), 361))
     }
 
-    /// On Dec 31, 2026 RateCue gave 100% for 0.3 seconds as a station's track began, then none, then 124%. With a track
-    /// that Music turns down, a remote would not have asked in that time.
+    /// RateCue can give 100% as a station's track begins, and the level that Music turns it down to 2.3 seconds later. A
+    /// remote would not have asked in that time.
     @Test func theLevelOfAStationsTrackIsUnsettledAsItBegins() {
         var watch = StationWatch()
         func found(_ track: TrackInfo?, _ at: Double) -> Bool {
@@ -135,17 +135,17 @@ import Testing
         watch.goesToMusic(station)
         #expect(!found(Self.track, 100), "What played before still plays, and has for long.")
         #expect(found(next, 101))
-        #expect(found(next, 102.9))
-        #expect(!found(next, 103))
+        #expect(found(next, 103.3), "The latest that the right level came, by the record.")
+        #expect(!found(next, 104))
         #expect(!found(next, 500))
         // The station's next track, straight after and after a moment with none.
         #expect(found(Self.track, 501))
-        #expect(!found(Self.track, 503))
+        #expect(!found(Self.track, 504))
         #expect(!found(nil, 600), "With no track there is no level.")
         #expect(found(Self.track, 601), "The same track once more begins as any.")
-        #expect(!found(Self.track, 603))
+        #expect(!found(Self.track, 604))
         watch.goesToMusic(album)
-        #expect(!found(next, 604))
+        #expect(!found(next, 605))
     }
 
     @Test func whatIsShuffledIsNoStation() {

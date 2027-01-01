@@ -9,7 +9,7 @@ Each line says what a listener notices, and the number after it is the pull requ
 ### In `main`, for the next one
 
 - **A song is put next while the Mac's display is asleep.** The helper refused each one with "The track did not come up in Music's window.", and the music played on. It now has macOS turn the display on first, so a display that is connected lights up at each Play Next ([#307]).
-- **The question before a song put next comes in the first moment of a station's track, too.** As such a track began, the remotes could be told of full level for a third of a second, which may have been the track before's. A song put next just then could make the music louder with nobody asked. For the track's first two seconds the remotes are now told of no level, and ask ([#306]).
+- **The question before a song put next comes in the first moment of a station's track, too.** As such a track began, the remotes could be told of full level for up to 2.3 seconds, and only then of the level that Music turns it down to. A song put next just then could make the music louder with nobody asked. For the track's first three seconds the remotes are now told of no level, and ask ([#306]).
 
 ### 0.4.2, Dec 31, 2026
 
