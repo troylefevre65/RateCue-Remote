@@ -117,6 +117,8 @@ Look here first: [the list for the Mac](INSTALL.md#if-something-goes-wrong), and
 
 Then [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new/choose). It takes an account at GitHub, and the form asks for what is needed. **Everybody can read it,** so leave out your name, your addresses and what is in your library. Read the lines of the helper's log too before you send them. A helper up to 0.3.19 wrote the names of your Mac and of your remotes into it, and now and then the path of your home folder, and those lines stay there after an update.
 
+Without an account at GitHub, or for something that is not for everybody, write to RateCue at ratecue@icloud.com. Only I read that mail, and an answer can take some days.
+
 **Report one of these at once.** The beta is not done while one is open:
 
 - The music stops, does not start or gets louder, and you had not asked for it.
