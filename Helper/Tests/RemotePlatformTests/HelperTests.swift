@@ -316,7 +316,7 @@ final class Rig {
         search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil,
         libraryNumbers: (any LibraryNumbering)? = nil, libraryNumbersWaitedFor: Double? = nil, libraryNumbersKeptFor: Double? = nil,
         libraryNumbersNotAskedAgainFor: Double? = nil, lyrics: (any LyricsService)? = nil,
-        lastWake: (() -> Double)? = nil, saySomebodyIsThere: (() -> Bool)? = nil,
+        lastWake: (() -> Double)? = nil, saySomebodyIsThere: (() -> Bool)? = nil, levelSettlesAfter: Double? = nil,
         clock: (() -> Date)? = nil, rateCue: @escaping () -> RateCueStatus? = { nil }
     ) throws {
         self.music = music
@@ -344,6 +344,7 @@ final class Rig {
         )
         if let clock { parts.clock = clock }
         if let lastWake { parts.lastWake = lastWake }
+        if let levelSettlesAfter { parts.levelSettlesAfter = levelSettlesAfter }
         parts.saySomebodyIsThere = saySomebodyIsThere
         if let originalsWithin { parts.originalsWithin = originalsWithin }
         if let originalsUntil { parts.originalsUntil = originalsUntil }
@@ -1789,6 +1790,40 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(try isAStation() == true)
         #expect(try play(["source": "catalog", "albumId": 193085545], on: client).last?["stage"] as? String == "playing")
         #expect(try isAStation() == nil)
+    }
+
+    /// The level that RateCue gives as a station's track begins can be the track before's. A remote that is told of 100
+    /// puts a song next without asking, and one that is told of none asks.
+    @Test(arguments: [(600.0, Int?.none), (0, 100)])
+    func theLevelOfAStationsTrackIsNotToldBeforeItHasSettled(settlesAfter: Double, told: Int?) throws {
+        let said = SaidByRateCue(level: 100)
+        let rig = try Rig(stations: [try #require(KeptStation(id: Self.station, title: "Night Shift"))], levelSettlesAfter: settlesAfter, rateCue: { said.status })
+        defer { rig.stop() }
+        rig.music.stations = [try #require(MusicLink.station(Self.station)?.text): FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])]
+        let client = try rig.client()
+        defer { client.close() }
+        /// The state once the remotes are told of the track. The helper's answer is what it told last, and the look
+        /// that finds the track can come after the word that it plays.
+        func state(of title: String) throws -> [String: Any] {
+            let end = Date(timeIntervalSinceNow: 10)
+            while Date() < end {
+                let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+                if (state["track"] as? [String: Any])?["title"] as? String == title { return state }
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+            throw MusicError.notRunning
+        }
+        // An album's track has its level from the first moment.
+        #expect(try play(["source": "catalog", "albumId": 193085545], on: client).last?["stage"] as? String == "playing")
+        let ofAnAlbum = try state(of: FakeCatalog.album.tracks[0].title)
+        #expect((ofAnAlbum["music"] as? [String: Any])?["soundCheckLevel"] as? Int == 100)
+        #expect(LouderNext.asks(ofAnAlbum) == nil)
+
+        #expect(try play(["source": "station", "stationId": Self.station], on: client).last?["stage"] as? String == "playing")
+        let ofTheStation = try state(of: "Naima")
+        #expect((ofTheStation["music"] as? [String: Any])?["station"] as? Bool == true)
+        #expect((ofTheStation["music"] as? [String: Any])?["soundCheckLevel"] as? Int == told)
+        #expect((LouderNext.asks(ofTheStation) == nil) == (told != nil))
     }
 
     /// Nothing is heard yet, and somebody presses something. The station's link is with Music by then, and Music can begin
