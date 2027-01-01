@@ -1,6 +1,6 @@
 # Reporting something private
 
-**[Report it here](https://github.com/troylefevre65/RateCue-Remote/security/advisories/new).** It takes an account at GitHub, and nobody but me sees the report. Please do not write it as an issue, which everybody can read.
+**[Report it here](https://github.com/troylefevre65/RateCue-Remote/security/advisories/new).** It takes an account at GitHub, and nobody but me sees the report. Without an account, write to RateCue at ratecue@icloud.com instead. Only I read that mail too. Please do not write it as an issue, which everybody can read.
 
 These belong there:
 
