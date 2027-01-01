@@ -245,7 +245,7 @@ Play Next goes by [Music's window](#musics-window-for-play-next). So far I have 
 - **With FileVault on, from another device to begin with.** The disk stays locked until somebody gives the password. Since macOS 26 that can be done with `ssh`, where **Remote Login** is on: `man apple_ssh_and_filevault` has how. By that page it unlocks the disk. It says nothing of opening the desktop, which the helper needs, so count on a login on the Mac's screen after it. I have not tried it.
 - **By itself, with FileVault off.** macOS can [log in to an account automatically](https://support.apple.com/en-us/102316): System Settings, **Users & Groups**, **Automatically log in as**. An account that does so is open to whoever stands at the Mac.
 
-**Do not turn FileVault off for this.** It guards what is on the disk when the Mac is lost or stolen, and a restart is rare.
+**On a Mac that you also work with, do not turn FileVault off for this.** It guards what is on the disk when the Mac is lost or stolen, and a restart is rare. For a Mac that does nothing but play music, and has nothing private on it, [the appliance page](APPLIANCE.md) has the other choice, with what it costs.
 
 **After a power cut the Mac may stay off.** To have it start by itself, look in System Settings under [**Energy**](https://support.apple.com/guide/mac-help/mchlp1168/mac). By the kind of Mac there is **Start up automatically after a power failure**, or **Start up when power is connected** with the choice **After power failure**.
 
