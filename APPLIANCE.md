@@ -36,7 +36,7 @@ On a MacBook, look under [**Battery**](https://support.apple.com/guide/mac-help/
 
 | Setting | Set it to | Why |
 | --- | --- | --- |
-| **Focus → Share across devices** | Off, **before the next one** | Otherwise your phone goes silent together with the Mac, if both have the same Apple Account. |
+| **Focus → Share across devices** | Off, **before the next one** | This matters only if the Mac is signed in to iCloud after all. Your phone could then go silent together with it. |
 | **Focus → Do Not Disturb** | On, with no end if macOS offers that | No notifications. Allow no people and no apps in it. Apple's guide shows only times that end: a [schedule](https://support.apple.com/guide/mac-help/mchl613dc43f/mac) for every day is the other way. |
 | **Sound → Play sound effects through** | The Mac's own speakers, not the DAC | Do Not Disturb does not stop every alert sound. RateCue's **Keep Alerts Off the Output Device** does this for you, and is on from the start. |
 | **Sound → Play sound on startup** and **Play user interface sound effects** | Off | The Mac has nothing to say. |
@@ -57,6 +57,7 @@ On a MacBook, look under [**Battery**](https://support.apple.com/guide/mac-help/
 | Setting | Set it to | Why |
 | --- | --- | --- |
 | **General → Sharing → Screen Sharing** | On. **Allow access for:** **Only these users**, and there the account that plays the music | It is how you see the Mac's screen with no display. The account's long password guards it. You need Screen Sharing later too: pairing another phone takes the code from the Mac's screen. |
+| Every other switch under **General → Sharing** | Off | File Sharing, Remote Login and Remote Management among them. The remote needs none of them. |
 | **Network → Firewall** | On | The helper works with it. macOS asks once whether the helper may accept connections. |
 | The network | A cable, if you can | One thing less to fail. A reserved address in your router makes the Mac easier to find for Screen Sharing. |
 
@@ -75,6 +76,7 @@ In Music, under **Music → Settings → Playback** ([Apple's page](https://supp
 | **Sound Check** and **Sound Enhancer** | Off | Both change the sound. Music still evens out the tracks of a station, and I know of no setting that stops it. |
 | **Window → Equalizer** | Off | For the same reason. |
 | Music's own volume slider | Full | Below full, Music makes every sample smaller. **Pause the music and turn your amplifier down first.** If nothing after the Mac has a volume control, leave the slider where the music is comfortable. |
+| The Mac's own volume, in **System Settings → Sound** | Full, if macOS lets you set it for your DAC | The same reason, and the same warning. With many DACs it cannot be set. |
 
 ### The DAC follows the music
 
@@ -91,7 +93,8 @@ Choose the DAC as the Mac's output under **Sound** as well, and leave it switche
 
 ## The account
 
-- **Make one for the music alone,** and sign in to Music there, in Music itself. Then look at the top of **System Settings**: if the Mac has signed in to iCloud as well, turn off everything there that music does not need. Whether macOS keeps the two apart I have not tried, and Apple's pages do not say. Leave mail, messages, photos, files and saved passwords out of it. That is what makes the trade at the top of this page a fair one.
+- **Make one for the music alone,** and sign in to Music there, in Music itself. Then look at the top of **System Settings**: if the Mac has signed in to iCloud as well, sign out of it there. A Mac that is signed in to iCloud is a trusted device: it [can show a verification code](https://support.apple.com/guide/mac-help/factor-authentication-appleaccount-mchl8bd4e9c2/mac) for your Apple Account, and on this Mac whoever stands at it could ask for one. **What that costs:** Find My does not know this Mac, so it cannot help you look for it. Whether macOS keeps the two apart I have not tried, and Apple's pages do not say. Leave mail, messages, photos, files and saved passwords out of it. That is what makes the trade at the top of this page a fair one.
+- **Music that is signed in can buy.** Apple has [a setting that asks for the password at every purchase](https://support.apple.com/en-us/119848). I have not looked at where it stands on a Mac with iCloud off.
 - **Do not log in to the Mac with an Apple Account password.** macOS [does not log in by itself](https://support.apple.com/en-us/102316) to such an account. Give it a password of its own, and a long one: 20 characters or more. You seldom type it, since the Mac logs in by itself. It guards the Mac against others on your network, through Screen Sharing. It does not guard it against somebody who stands at it.
 - **Make it a standard account,** and keep an administrator's beside it that does not log in by itself. RateCue then needs [its log helper](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md#the-log-helper-for-an-account-that-is-not-an-administrator), and macOS asks for an administrator now and then while you set things up. Keep that name and password at hand for later as well: some updates of RateCue want the log helper installed once more.
 
