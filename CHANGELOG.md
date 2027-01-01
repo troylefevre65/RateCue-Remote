@@ -6,6 +6,11 @@ Each line says what a listener notices, and the number after it is the pull requ
 
 ## The helper
 
+### In `main`, for the next one
+
+- **A song is put next while the Mac's display is asleep.** The helper refused each one with "The track did not come up in Music's window.", and the music played on. It now has macOS turn the display on first, so a display that is connected lights up at each Play Next ([#307]).
+- **The question before a song put next comes in the first moment of a station's track, too.** As such a track began, the remotes could be told of full level for up to 2.3 seconds, and only then of the level that Music turns it down to. A song put next just then could make the music louder with nobody asked. For the track's first three seconds the remotes are now told of no level, and ask ([#306]).
+
 ### 0.4.2, Dec 31, 2026
 
 Mends alone, for the first beta.
@@ -432,3 +437,5 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#278]: https://github.com/troylefevre65/RateCue-Remote/pull/278
 [#289]: https://github.com/troylefevre65/RateCue-Remote/pull/289
 [#290]: https://github.com/troylefevre65/RateCue-Remote/pull/290
+[#306]: https://github.com/troylefevre65/RateCue-Remote/pull/306
+[#307]: https://github.com/troylefevre65/RateCue-Remote/pull/307

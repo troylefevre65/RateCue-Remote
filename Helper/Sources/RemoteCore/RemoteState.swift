@@ -170,10 +170,12 @@ public enum StateBuilder {
     /// It passes through that state for a moment as it quits, and the notice is for a Music that
     /// stays there. `opensMusic` is true for a helper that opens Music when a remote asks. `standstill`
     /// is what there is to tell of a track that Music came to and did not play. `station` is true where the
-    /// helper has it that a station plays. `readAt` is when Music gave the position, and `now` where nobody says.
+    /// helper has it that a station plays, and `levelIsUnsettled` where its track has just begun, so that the level
+    /// RateCue gives may not be that track's: the remotes are told of none then. `readAt` is when Music gave the
+    /// position, and `now` where nobody says.
     public static func make(
         music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, readAt: Date? = nil, stuckIsConfirmed: Bool = true, showsAnAlert: Bool = false,
-        opensMusic: Bool = false, standstill: RemoteState.Standstill? = nil, station: Bool = false
+        opensMusic: Bool = false, standstill: RemoteState.Standstill? = nil, station: Bool = false, levelIsUnsettled: Bool = false
     ) -> RemoteState {
         var notices: [String] = []
         if showsAnAlert { notices.append("musicShowsAlert") }
@@ -219,7 +221,7 @@ public enum StateBuilder {
                 )
             }
             if track != nil {
-                musicState.soundCheckLevel = rateCue.soundCheckLevel
+                if !(station && levelIsUnsettled) { musicState.soundCheckLevel = rateCue.soundCheckLevel }
                 master = rateCue.master
             }
             if rateCue.switchesDevice, !rateCue.otherRateSwitchers.isEmpty { notices.append("otherRateSwitcher") }
