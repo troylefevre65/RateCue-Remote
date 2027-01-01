@@ -37,7 +37,7 @@ On a MacBook, look under [**Battery**](https://support.apple.com/guide/mac-help/
 | Setting | Set it to | Why |
 | --- | --- | --- |
 | **Focus → Share across devices** | Off, **before the next one** | Otherwise your phone goes silent together with the Mac, if both have the same Apple Account. |
-| **Focus → Do Not Disturb** | On, with no end | No notifications. Allow no people and no apps in it. |
+| **Focus → Do Not Disturb** | On, with no end if macOS offers that | No notifications. Allow no people and no apps in it. Apple's guide shows only times that end: a [schedule](https://support.apple.com/guide/mac-help/mchl613dc43f/mac) for every day is the other way. |
 | **Sound → Play sound effects through** | The Mac's own speakers, not the DAC | Do Not Disturb does not stop every alert sound. RateCue's **Keep Alerts Off the Output Device** does this for you, and is on from the start. |
 | **Sound → Play sound on startup** and **Play user interface sound effects** | Off | The Mac has nothing to say. |
 | **General → AirDrop & Handoff → AirPlay Receiver** | Off | So that nobody else's phone plays into your hi-fi. |
@@ -71,7 +71,7 @@ In Music, under **Music → Settings → Playback** ([Apple's page](https://supp
 | **Lossless audio** | On | Without it every track of Apple Music is a lossy stream. |
 | **Streaming**, and **Download** | **High Resolution Lossless** | You get the best that Apple has of each track. Choose **Lossless** if your DAC ends at 48 kHz. |
 | **Dolby Atmos** | Off | The Atmos mix is a lossy stream, and Music plays it in place of the lossless one. |
-| **Song Transitions** | Off | AutoMix, which Apple names as the default, and Crossfade blend one song into the next. |
+| **Song Transitions** | Off, if your Music lets you turn it off | AutoMix, which Apple names as the default, and Crossfade blend one song into the next. Apple's guide names only these two. |
 | **Sound Check** and **Sound Enhancer** | Off | Both change the sound. Music still evens out the tracks of a station, and I know of no setting that stops it. |
 | **Window → Equalizer** | Off | For the same reason. |
 | Music's own volume slider | Full | Below full, Music makes every sample smaller. **Pause the music and turn your amplifier down first.** If nothing after the Mac has a volume control, leave the slider where the music is comfortable. |
