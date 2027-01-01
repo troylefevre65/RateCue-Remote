@@ -6,6 +6,10 @@ Each line says what a listener notices, and the number after it is the pull requ
 
 ## The helper
 
+### In `main`, for the next one
+
+- **The question before a song put next comes in the first moment of a station's track, too.** As such a track began, the remotes could be told of full level for a third of a second, which may have been the track before's. A song put next just then could make the music louder with nobody asked. For the track's first two seconds the remotes are now told of no level, and ask ([#306]).
+
 ### 0.4.2, Dec 31, 2026
 
 Mends alone, for the first beta.
@@ -432,3 +436,4 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#278]: https://github.com/troylefevre65/RateCue-Remote/pull/278
 [#289]: https://github.com/troylefevre65/RateCue-Remote/pull/289
 [#290]: https://github.com/troylefevre65/RateCue-Remote/pull/290
+[#306]: https://github.com/troylefevre65/RateCue-Remote/pull/306
