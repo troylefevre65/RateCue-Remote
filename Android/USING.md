@@ -70,6 +70,10 @@ The line that is sung is bright. Tap a line to have the music go on from there. 
 
 For a phone or a tablet on a stand, open Settings with the mark at the top right, and turn on **Presentation Mode**. The screen then stays on while music plays, and for five minutes after. Once nobody has touched it for fifteen seconds, it shows what plays and nothing else. Any touch brings the controls back, and does no more than that. Leave the charger plugged in.
 
+## If you have two Macs
+
+The app is paired with one Mac at a time. To go to another one, open Settings, tap **Pair with another helper**, and scan the code that the other Mac shows. It takes the first one's place. To come back, pair with the first Mac again, with a new code from there. That Mac then lists this remote twice, which does no harm. You can remove the older one there, in RateCue's menu: **RateCue Remote**, then **Remove a Remote**.
+
 ## When something is not right
 
 | The app says | What to do |
