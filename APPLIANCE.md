@@ -27,7 +27,7 @@ Do these at the Mac, with a display or over Screen Sharing. All but the last two
 | **Energy → Prevent automatic sleeping when the display is off** | On | This one matters most. Music keeps the Mac awake only while it plays, and a Mac that sleeps may not answer the remote. |
 | **Energy → Wake for network access** | On | A second line of defence, should it sleep all the same. |
 | **Lock Screen → Start Screen Saver when inactive** | Never | Nobody is there to see it. |
-| **Lock Screen → Turn display off when inactive** | **Never,** with helper 0.4.2 | Play Next fails there while the display is asleep. The next helper turns the display on by itself, and then any time will do: the display may sleep, the Mac may not. With a helper older than 0.4.2, play made no sound either while the screen was off. |
+| **Lock Screen → Turn display off when inactive** | Any time, with helper 0.4.3 or newer | The display may sleep, the Mac may not. That helper turns the display on by itself before it puts a song next. With an older one choose **Never**: Play Next fails there while the display is asleep. |
 | **Lock Screen → Require password after screen saver begins or display is turned off** | Never | So that no locked screen is in the way of Play Next, which goes by Music's window. I have not tried it with a locked screen. |
 
 On a MacBook, look under [**Battery**](https://support.apple.com/guide/mac-help/change-battery-settings-mchlfc3b7879/mac), **Additional Options**, for **Prevent automatic sleeping on power adapter when the display is off**. Keep it on its power adapter, with the lid open. Apple's page for it names no start after a power failure.
@@ -119,7 +119,7 @@ Choose the DAC as the Mac's output under **Sound** as well, and leave it switche
 2. **Wait three minutes,** then open the app and play something. On Dec 30, 2026, with no display connected, my remotes were back after 74 seconds, and Music answered after 1 minute 46.
 3. **Look at the format** in the app or on the DAC. It should be the track's.
 4. **Leave it alone for an hour** with nothing playing, then press play. This shows whether the Mac stays awake.
-5. **Put a song next** with Screen Sharing closed. On Jan 1, 2027 it worked with the Mac's display on and nobody looking at it, and failed each time the display was asleep, with helper 0.4.2. With that helper, set **Turn display off when inactive** to **Never**. If it fails all the same, go through [the permission for Play Next](INSTALL.md#musics-window-for-play-next) once more. Everything else works without it.
+5. **Put a song next** with Screen Sharing closed. On Jan 1, 2027 it worked with helper 0.4.3 and nobody looking at the Mac's screen, with the display on and with it asleep. Helper 0.4.2 failed each time the display was asleep. If it fails on yours, go through [the permission for Play Next](INSTALL.md#musics-window-for-play-next) once more. Everything else works without it.
 
 To try the power cut, shut nothing down by pulling the plug: a disk can lose what it was writing. Check the setting instead. If the power fails often where you live, a small UPS is the better answer.
 
