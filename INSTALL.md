@@ -9,12 +9,12 @@ RateCue Remote has two halves. This page is for the helper, the Mac's half: a sm
 On the Mac that plays the music, open Terminal, which is in the Utilities folder of Applications, and run:
 
 ```sh
-curl -L https://github.com/troylefevre65/RateCue-Remote/archive/refs/tags/helper-0.4.2-e59d556.tar.gz | tar xz
-cd RateCue-Remote-helper-0.4.2-e59d556
-sh Packaging/install-release.sh helper-0.4.2-e59d556
+curl -L https://github.com/troylefevre65/RateCue-Remote/archive/refs/tags/helper-0.4.3-3835800.tar.gz | tar xz
+cd RateCue-Remote-helper-0.4.3-3835800
+sh Packaging/install-release.sh helper-0.4.3-3835800
 ```
 
-This takes helper 0.4.2, the one that the first beta is made of, checks that Apple has notarized it, and installs it for your account alone. The lines name that release, so that you get the helper the apps were tried with and not whatever came after it. It needs no GitHub account and no developer tools, and an administrator only where the Mac's firewall is on, for one of macOS's questions. It ends by bringing up what macOS asks and by saying what is left, so stay at the Mac until it has ended: [step 4](#4-allow-what-macos-asks) has each question. Then [pair a remote](#5-pair-a-remote). Keep the folder, since [removing the helper](#removing) is done from it.
+This takes helper 0.4.3, the one that the first beta is made of, checks that Apple has notarized it, and installs it for your account alone. The lines name that release, so that you get the helper the apps were tried with and not whatever came after it. It needs no GitHub account and no developer tools, and an administrator only where the Mac's firewall is on, for one of macOS's questions. It ends by bringing up what macOS asks and by saying what is left, so stay at the Mac until it has ended: [step 4](#4-allow-what-macos-asks) has each question. Then [pair a remote](#5-pair-a-remote). Keep the folder, since [removing the helper](#removing) is done from it.
 
 The steps further down are for whoever builds the helper. Step 3 also says what the short way does.
 
@@ -233,11 +233,11 @@ A removed remote's key stops working at once.
 | 1 minute 46 seconds | Music, opened at the login, gave its first answer. Until then the remotes said that it was starting |
 | 2 to 3 minutes | A remote began a station, and put a song next, which played when its turn came |
 
-Play Next goes by [Music's window](#musics-window-for-play-next). On Jan 1, 2027 it worked with nobody looking at the Mac's screen. With helper 0.4.2 it failed each time the display was asleep: Music does not bring the track up in its window then. The mend, which turns the display on first, is in the source and comes with the next helper. I have not tried it on a Mac that asks for a password once its display has slept.
+Play Next goes by [Music's window](#musics-window-for-play-next). On Jan 1, 2027 it worked with nobody looking at the Mac's screen. With helper 0.4.2 it failed each time the display was asleep: Music does not bring the track up in its window then. Helper 0.4.3 turns the display on first. I tried that the same day, twice, with no display connected: the display had been asleep for three and for four minutes, and each song went in within three seconds and played when its turn came. I have not tried it on a Mac that asks for a password once its display has slept.
 
 **Setting it up takes the Mac's screen,** since macOS and Music ask their questions there. Connect a display for that time, or open the screen on another Mac with [Screen Sharing](https://support.apple.com/guide/mac-help/mh11848/mac).
 
-**Keep it from sleeping.** Turn on **Prevent automatic sleeping when the display is off** in System Settings under **Energy**. On a MacBook it is under **Battery**, **Options**, for when it has its power adapter. Music keeps the Mac awake only while it plays. A Mac that sleeps cannot answer until something wakes it, and whether opening the app does is not known. When it is awake with its screen off, play wakes it fully since helper 0.4.2, and its screen comes on. I tried that on Dec 31, 2026 after a real sleep, once with the Android app and once with an iPhone: the sound came six seconds after play, and half a second after it. With helper 0.4.1 it did not come at all until I opened the Mac's screen on another device.
+**Keep it from sleeping.** Turn on **Prevent automatic sleeping when the display is off** in System Settings under **Energy**. On a MacBook it is under **Battery**, **Options**, for when it has its power adapter. Music keeps the Mac awake only while it plays. A Mac that sleeps cannot answer until something wakes it, and whether opening the app does is not known. When it is awake with its screen off, play wakes it fully since helper 0.4.2, and its screen comes on. I tried that on Dec 31, 2026 after a real sleep, once with the Android app and once with an iPhone: the sound came six seconds after play, and half a second after it. On Jan 1, 2027, with helper 0.4.3 and an Apple TV, it came after three seconds. With helper 0.4.1 it did not come at all until I opened the Mac's screen on another device.
 
 **After every restart somebody has to log in.** The helper, RateCue and Music run in your account, so no remote reaches the Mac before that. There are three ways:
 
